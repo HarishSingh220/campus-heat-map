@@ -23,6 +23,18 @@ import {
 } from "@/lib/api";
 import { DEFAULT_CAMPUS, LIMITS } from "@/lib/constants";
 import { signInPath } from "@/lib/format";
+import {
+  buttonClass,
+  FACT_LABEL,
+  FIELD_ERROR,
+  FIELD_HINT,
+  FIELD_INPUT,
+  FIELD_LABEL,
+  FIELD_TEXTAREA,
+  FORM_LEGEND,
+  FORM_SECTION,
+  PAGE_PAD,
+} from "@/lib/styles";
 import type { CreateTopicInput, Location, User } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-warning";
 
@@ -236,7 +248,7 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink pb-4">
         <div className="min-w-0">
-          <p className="fact-label">Filing as</p>
+          <p className={FACT_LABEL}>Filing as</p>
           <p className="mt-0.5 truncate font-headline text-xl font-extrabold leading-tight">
             {profile.display_name}
           </p>
@@ -252,7 +264,7 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
           {sessionExpired ? (
             <Link
               href={signInPath("/forum/new")}
-              className="btn btn-primary btn-sm"
+              className={buttonClass("primary", { size: "sm" })}
             >
               Sign in again
             </Link>
@@ -262,13 +274,13 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
 
       <fieldset
         disabled={submitting}
-        className="form-section space-y-5 border-0 p-0 sm:border-0"
+        className="m-0 min-w-0 space-y-5 border-0 p-0 sm:border-0"
       >
         <legend className="sr-only">Event details</legend>
 
         <div>
           <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={FIELD_IDS.eventName} className="field-label">
+            <label htmlFor={FIELD_IDS.eventName} className={FIELD_LABEL}>
               Event name <span className="font-normal text-faded">(required)</span>
             </label>
             <span className="text-xs">
@@ -295,10 +307,10 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
             aria-describedby={
               errors.eventName ? "topic-event-name-error" : undefined
             }
-            className="field-input"
+            className={FIELD_INPUT}
           />
           {errors.eventName ? (
-            <p id="topic-event-name-error" className="field-error" role="alert">
+            <p id="topic-event-name-error" className={FIELD_ERROR} role="alert">
               {errors.eventName}
             </p>
           ) : null}
@@ -306,7 +318,7 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
 
         <div>
           <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={FIELD_IDS.description} className="field-label">
+            <label htmlFor={FIELD_IDS.description} className={FIELD_LABEL}>
               Description <span className="font-normal text-faded">(required)</span>
             </label>
             <span className="text-xs">
@@ -335,13 +347,13 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
                 ? "topic-description-error"
                 : "topic-description-hint"
             }
-            className="field-input"
+            className={FIELD_TEXTAREA}
           />
-          <p id="topic-description-hint" className="field-hint">
+          <p id="topic-description-hint" className={FIELD_HINT}>
             Line breaks are kept as you write them.
           </p>
           {errors.description ? (
-            <p id="topic-description-error" className="field-error" role="alert">
+            <p id="topic-description-error" className={FIELD_ERROR} role="alert">
               {errors.description}
             </p>
           ) : null}
@@ -350,7 +362,7 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="min-w-0">
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={FIELD_IDS.host} className="field-label">
+              <label htmlFor={FIELD_IDS.host} className={FIELD_LABEL}>
                 Host <span className="font-normal text-faded">(required)</span>
               </label>
               <span className="text-xs">
@@ -372,10 +384,10 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
               required
               aria-invalid={errors.host ? true : undefined}
               aria-describedby={errors.host ? "topic-host-error" : undefined}
-              className="field-input"
+              className={FIELD_INPUT}
             />
             {errors.host ? (
-              <p id="topic-host-error" className="field-error" role="alert">
+              <p id="topic-host-error" className={FIELD_ERROR} role="alert">
                 {errors.host}
               </p>
             ) : null}
@@ -383,7 +395,7 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
 
           <div className="min-w-0">
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={FIELD_IDS.society} className="field-label">
+              <label htmlFor={FIELD_IDS.society} className={FIELD_LABEL}>
                 Society <span className="font-normal text-faded">(required)</span>
               </label>
               <span className="text-xs">
@@ -407,10 +419,10 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
               aria-describedby={
                 errors.society ? "topic-society-error" : undefined
               }
-              className="field-input"
+              className={FIELD_INPUT}
             />
             {errors.society ? (
-              <p id="topic-society-error" className="field-error" role="alert">
+              <p id="topic-society-error" className={FIELD_ERROR} role="alert">
                 {errors.society}
               </p>
             ) : null}
@@ -420,10 +432,10 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
 
       <fieldset
         disabled={submitting}
-        className="form-section space-y-4"
+        className={`${FORM_SECTION} space-y-4`}
       >
-        <legend>Where it’s happening</legend>
-        <p className="field-hint !mt-0">
+        <legend className={FORM_LEGEND}>Where it’s happening</legend>
+        <p className={`${FIELD_HINT} mt-0!`}>
           Drop the pin on the venue, not on yourself. The map never asks for
           your device location.
         </p>
@@ -443,13 +455,13 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="btn btn-primary w-full sm:w-auto"
+          className={`${buttonClass("primary")} w-full sm:w-auto`}
         >
           {submitting ? "Filing the notice…" : "File the notice"}
         </button>
         <Link
           href="/forum"
-          className="btn btn-outline w-full sm:w-auto"
+          className={`${buttonClass("outline")} w-full sm:w-auto`}
           aria-disabled={submitting ? true : undefined}
           tabIndex={submitting ? -1 : undefined}
         >
@@ -529,11 +541,14 @@ function NewTopicBody({ userId }: { userId: string }) {
         />
         <div className="flex flex-wrap gap-3">
           {isAuthProblem ? (
-            <Link href={signInPath("/forum/new")} className="btn btn-primary">
+            <Link
+              href={signInPath("/forum/new")}
+              className={buttonClass("primary")}
+            >
               Sign in again
             </Link>
           ) : null}
-          <Link href="/me" className="btn btn-outline">
+          <Link href="/me" className={buttonClass("outline")}>
             Open your desk
           </Link>
         </div>
@@ -566,10 +581,10 @@ function NewTopicBody({ userId }: { userId: string }) {
           automatically.
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
-          <Link href="/me" className="btn btn-primary">
+          <Link href="/me" className={buttonClass("primary")}>
             View your account status
           </Link>
-          <Link href="/forum" className="btn btn-outline">
+          <Link href="/forum" className={buttonClass("outline")}>
             Back to the forum
           </Link>
         </div>
@@ -588,7 +603,7 @@ export function NewTopicView() {
   const { user, loading } = useAuth();
 
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <header className="border-b-2 border-ink pb-6">
         <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
           The noticeboard
@@ -648,7 +663,7 @@ export function NewTopicView() {
             </ul>
           </div>
           <div className="border-t border-ink/40 pt-4">
-            <p className="fact-label">Before you file</p>
+            <p className={FACT_LABEL}>Before you file</p>
             <p className="mt-1 text-sm leading-relaxed text-faded">
               Notices can be taken down by their author at any time. File one
               notice per event, and check the date and venue twice.

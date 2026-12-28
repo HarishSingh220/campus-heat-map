@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { Stamp, type StampTone } from "@/components/Stamp";
+import { PAGE_PAD, RULE_DOUBLE } from "@/lib/styles";
 
 interface AuthShellProps {
   stamp: string;
@@ -21,7 +22,7 @@ export function AuthShell({
   children,
 }: AuthShellProps) {
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:gap-12">
         <div className="min-w-0">
           <Stamp tone={stampTone} tilt="left">
@@ -34,7 +35,7 @@ export function AuthShell({
             {deck}
           </p>
 
-          <div className="rule-double my-6 max-w-xl" />
+          <div className={`${RULE_DOUBLE} my-6 max-w-xl`} />
 
           <dl className="max-w-[52ch] space-y-5">
             {notes.map((note) => (

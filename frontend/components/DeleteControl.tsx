@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { toApiError } from "@/lib/api";
+import { buttonClass } from "@/lib/styles";
 
 interface DeleteControlProps {
   onDelete: () => Promise<void>;
@@ -59,7 +60,7 @@ export function DeleteControl({
             type="button"
             onClick={handleConfirm}
             disabled={busy}
-            className="btn btn-danger-solid btn-sm"
+            className={buttonClass("dangerSolid", { size: "sm" })}
           >
             {busy ? busyLabel : confirmLabel}
           </button>
@@ -70,7 +71,7 @@ export function DeleteControl({
               setError(null);
             }}
             disabled={busy}
-            className="btn btn-outline btn-sm"
+            className={buttonClass("outline", { size: "sm" })}
           >
             {cancelLabel}
           </button>
@@ -82,7 +83,7 @@ export function DeleteControl({
             setArmed(true);
             setError(null);
           }}
-          className="btn btn-danger btn-sm self-start"
+          className={`${buttonClass("danger", { size: "sm" })} self-start`}
         >
           {label}
         </button>

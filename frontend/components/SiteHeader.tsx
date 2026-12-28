@@ -7,6 +7,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { accountDisplayName } from "@/lib/account";
 import { formatEditionDate } from "@/lib/format";
+import { RULE_DOUBLE } from "@/lib/styles";
 
 const NAV_ITEMS = [
   { href: "/", label: "Front Page" },
@@ -71,7 +72,7 @@ export function SiteHeader() {
           </span>
         </div>
 
-        <div className="rule-double mt-2" />
+        <div className={`${RULE_DOUBLE} mt-2`} />
 
         <div className="flex items-center justify-center py-3 sm:py-4">
           <Link
@@ -83,7 +84,7 @@ export function SiteHeader() {
           </Link>
         </div>
 
-        <div className="rule-double" />
+        <div className={RULE_DOUBLE} />
 
         <p className="py-2 text-center font-body text-sm italic text-faded sm:text-[0.95rem]">
           Campus events, pinned to the map and reported by the people who were

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { Stamp } from "@/components/Stamp";
 import { formatClock, signInPath, signUpPath } from "@/lib/format";
+import { buttonClass } from "@/lib/styles";
 
 const SKELETON_WIDTHS = ["w-full", "w-11/12", "w-4/5", "w-2/3", "w-3/4"];
 
@@ -103,7 +104,11 @@ export function ErrorPanel({
         </p>
       ) : null}
       {onRetry ? (
-        <button type="button" onClick={onRetry} className="btn btn-outline mt-4">
+        <button
+          type="button"
+          onClick={onRetry}
+          className={`${buttonClass("outline")} mt-4`}
+        >
           {retryLabel}
         </button>
       ) : null}
@@ -207,11 +212,11 @@ export function SignInNotice({
         </div>
       ) : null}
       <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-        <Link href={signInPath(next)} className="btn btn-primary">
+        <Link href={signInPath(next)} className={buttonClass("primary")}>
           Sign in
         </Link>
         {showSignUp ? (
-          <Link href={signUpPath(next)} className="btn btn-outline">
+          <Link href={signUpPath(next)} className={buttonClass("outline")}>
             Create an account
           </Link>
         ) : null}
@@ -249,7 +254,7 @@ export function StaleNotice({
         type="button"
         onClick={onRetry}
         disabled={refreshing}
-        className="btn btn-outline btn-sm"
+        className={buttonClass("outline", { size: "sm" })}
       >
         {refreshing ? "Refreshing…" : "Try again"}
       </button>

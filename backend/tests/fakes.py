@@ -12,11 +12,20 @@ USER_A_ID = "11111111-1111-1111-1111-111111111111"
 USER_B_ID = "22222222-2222-2222-2222-222222222222"
 USER_UNVERIFIED_ID = "33333333-3333-3333-3333-333333333333"
 USER_NO_PROFILE_ID = "44444444-4444-4444-4444-444444444444"
+USER_OAUTH_GOOGLE_ID = "55555555-5555-5555-5555-555555555555"
+USER_OAUTH_GITHUB_ID = "66666666-6666-6666-6666-666666666666"
+USER_OAUTH_NO_EMAIL_ID = "77777777-7777-7777-7777-777777777777"
+USER_OAUTH_UNVERIFIED_ID = "88888888-8888-8888-8888-888888888888"
 
 TOKEN_A = "test-token-alice"
 TOKEN_B = "test-token-bob"
 TOKEN_UNVERIFIED = "test-token-cara"
 TOKEN_NO_PROFILE = "test-token-dan"
+TOKEN_OAUTH_GOOGLE = "test-token-oauth-google"
+TOKEN_OAUTH_GITHUB = "test-token-oauth-github"
+TOKEN_OAUTH_GITHUB_NO_EMAIL = "test-token-oauth-github-no-email"
+TOKEN_OAUTH_UNVERIFIED_GOOGLE = "test-token-oauth-unverified-google"
+TOKEN_OAUTH_UNVERIFIED_GITHUB = "test-token-oauth-unverified-github"
 
 PROFILE_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 
@@ -32,8 +41,8 @@ def auth(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-def _claims(sub, email):
-    return {
+def _claims(sub, email, **overrides):
+    claims = {
         "sub": sub,
         "email": email,
         "aud": "authenticated",
@@ -42,14 +51,85 @@ def _claims(sub, email):
         "role": "authenticated",
         "is_anonymous": False,
     }
+    claims.update(overrides)
+    return claims
+
+
+def _oauth_claims(sub, email, provider, *, user_metadata=None, **overrides):
+    claims = _claims(
+        sub,
+        email,
+        app_metadata={"provider": provider, "providers": [provider]},
+        user_metadata=user_metadata or {},
+        **overrides,
+    )
+    # OAuth tokens are ordinary user tokens; they do not need is_anonymous.
+    claims.pop("is_anonymous", None)
+    return claims
 
 
 def fake_verify_token(token):
+    github_no_email_claims = _oauth_claims(
+        USER_OAUTH_NO_EMAIL_ID,
+        None,
+        "github",
+        user_metadata={
+            "full_name": "Noah Private",
+            "user_name": "nprivate",
+        },
+    )
+    # GitHub private email: the access token has no email claim at all.
+    github_no_email_claims.pop("email", None)
+
     claims = {
         TOKEN_A: _claims(USER_A_ID, "alice@campus.edu"),
         TOKEN_B: _claims(USER_B_ID, "bob@campus.edu"),
         TOKEN_UNVERIFIED: _claims(USER_UNVERIFIED_ID, "cara@campus.edu"),
         TOKEN_NO_PROFILE: _claims(USER_NO_PROFILE_ID, "dan@campus.edu"),
+        TOKEN_OAUTH_GOOGLE: _oauth_claims(
+            USER_OAUTH_GOOGLE_ID,
+            "grace@gmail.com",
+            "google",
+            user_metadata={
+                "email": "grace@gmail.com",
+                "email_verified": True,
+                "full_name": "Grace Hopper",
+                "avatar_url": "https://example.com/grace.png",
+            },
+        ),
+        TOKEN_OAUTH_GITHUB: _oauth_claims(
+            USER_OAUTH_GITHUB_ID,
+            "gabe@users.noreply.github.com",
+            "github",
+            user_metadata={
+                "email": "gabe@users.noreply.github.com",
+                "full_name": "Gabe Newell",
+                "user_name": "gaben",
+            },
+        ),
+        TOKEN_OAUTH_GITHUB_NO_EMAIL: github_no_email_claims,
+        TOKEN_OAUTH_UNVERIFIED_GOOGLE: _oauth_claims(
+            USER_OAUTH_UNVERIFIED_ID,
+            "una@gmail.com",
+            "google",
+            email_verified=True,
+            user_metadata={
+                "email_verified": True,
+                "is_verified": True,
+                "full_name": "Una Unverified",
+            },
+        ),
+        TOKEN_OAUTH_UNVERIFIED_GITHUB: _oauth_claims(
+            USER_OAUTH_UNVERIFIED_ID,
+            "una@users.noreply.github.com",
+            "github",
+            email_verified=True,
+            user_metadata={
+                "email_verified": True,
+                "is_verified": True,
+                "full_name": "Una Unverified",
+            },
+        ),
     }
     if token not in claims:
         raise jwt.InvalidTokenError("invalid token")
@@ -106,6 +186,42 @@ class FakeDB:
                     "is_verified": False,
                     "created_at": "2026-01-01T09:10:00+00:00",
                     "updated_at": "2026-01-01T09:10:00+00:00",
+                },
+                {
+                    "id": USER_OAUTH_GOOGLE_ID,
+                    "display_name": "Grace",
+                    "avatar_url": "https://example.com/grace.png",
+                    "bio": "Google user",
+                    "is_verified": True,
+                    "created_at": "2026-01-02T09:00:00+00:00",
+                    "updated_at": "2026-01-02T09:00:00+00:00",
+                },
+                {
+                    "id": USER_OAUTH_GITHUB_ID,
+                    "display_name": "Gabe",
+                    "avatar_url": None,
+                    "bio": "GitHub user",
+                    "is_verified": True,
+                    "created_at": "2026-01-02T09:05:00+00:00",
+                    "updated_at": "2026-01-02T09:05:00+00:00",
+                },
+                {
+                    "id": USER_OAUTH_NO_EMAIL_ID,
+                    "display_name": "Noah",
+                    "avatar_url": None,
+                    "bio": "GitHub private email",
+                    "is_verified": True,
+                    "created_at": "2026-01-02T09:10:00+00:00",
+                    "updated_at": "2026-01-02T09:10:00+00:00",
+                },
+                {
+                    "id": USER_OAUTH_UNVERIFIED_ID,
+                    "display_name": "Una",
+                    "avatar_url": None,
+                    "bio": "New OAuth member",
+                    "is_verified": False,
+                    "created_at": "2026-01-02T09:15:00+00:00",
+                    "updated_at": "2026-01-02T09:15:00+00:00",
                 },
             ]
         )

@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { useAuth } from "@/components/AuthProvider";
 import { accountDisplayName } from "@/lib/account";
+import { buttonClass, LINK_UNDERLINE } from "@/lib/styles";
 
 /**
  * Session-aware links for the front page. The rest of the home page is static
@@ -19,13 +20,18 @@ export function HomeAuthActions({
   if (variant === "hero") {
     if (loading) {
       return (
-        <span className="btn btn-outline pointer-events-none opacity-70">
+        <span
+          className={`${buttonClass("outline")} pointer-events-none opacity-70`}
+        >
           Checking the rolls…
         </span>
       );
     }
     return (
-      <Link href={user ? "/me" : "/sign-up"} className="btn btn-outline">
+      <Link
+        href={user ? "/me" : "/sign-up"}
+        className={buttonClass("outline")}
+      >
         {user ? "Open your desk" : "Create an account"}
       </Link>
     );
@@ -44,13 +50,13 @@ export function HomeAuthActions({
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <Link
               href="/me"
-              className="link-underline inline-flex min-h-11 items-center text-sm font-bold"
+              className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center text-sm font-bold`}
             >
               Go to your desk
             </Link>
             <Link
               href="/forum/new"
-              className="link-underline inline-flex min-h-11 items-center text-sm font-bold"
+              className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center text-sm font-bold`}
             >
               Post an event
             </Link>
@@ -62,7 +68,7 @@ export function HomeAuthActions({
             Already have a press pass?{" "}
             <Link
               href="/sign-in"
-              className="link-underline font-bold text-ink"
+              className={`${LINK_UNDERLINE} font-bold text-ink`}
             >
               Sign in
             </Link>
@@ -72,7 +78,7 @@ export function HomeAuthActions({
             New here?{" "}
             <Link
               href="/sign-up"
-              className="link-underline font-bold text-ink"
+              className={`${LINK_UNDERLINE} font-bold text-ink`}
             >
               Create an account
             </Link>{" "}

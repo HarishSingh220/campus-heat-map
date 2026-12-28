@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { LoadingPanel } from "@/components/Feedback";
+import { PAGE_PAD } from "@/lib/styles";
 import { TopicView } from "./TopicView";
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export default function TopicPage() {
   return (
     <Suspense
       fallback={
-        <div className="page-pad">
+        <div className={PAGE_PAD}>
           <LoadingPanel label="Checking your press pass…" lines={4} />
         </div>
       }

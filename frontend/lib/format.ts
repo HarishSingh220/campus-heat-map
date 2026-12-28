@@ -77,21 +77,48 @@ export function pluralize(
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-/** Only allow same-origin relative paths after sign-in, never absolute or protocol-relative URLs. */
+const AUTH_PATH_PREFIXES = ["/sign-in", "/sign-up", "/auth/callback"] as const;
+
+function isAuthPath(path: string): boolean {
+  return AUTH_PATH_PREFIXES.some(
+    (prefix) =>
+      path === prefix ||
+      path.startsWith(`${prefix}?`) ||
+      path.startsWith(`${prefix}#`) ||
+      path.startsWith(`${prefix}/`),
+  );
+}
+
+/**
+ * Only allow same-origin relative paths after sign-in, never absolute,
+ * protocol-relative, backslash or control-character tricks. Browsers strip
+ * ASCII tab/newline characters and treat backslashes as slashes while
+ * resolving URLs, so "/\t/evil.com" would otherwise escape the origin.
+ */
 export function safeNextPath(raw: string | null | undefined): string {
   if (!raw) return "/forum";
   const trimmed = raw.trim();
   if (
     !trimmed.startsWith("/") ||
     trimmed.startsWith("//") ||
-    trimmed.startsWith("/\\")
+    trimmed.startsWith("/\\") ||
+    /[\u0000-\u001f\u007f\\]/.test(trimmed)
   ) {
     return "/forum";
   }
-  if (trimmed.startsWith("/sign-in") || trimmed.startsWith("/sign-up")) {
+
+  let resolved: URL;
+  try {
+    resolved = new URL(trimmed, "https://next-path.invalid");
+  } catch {
     return "/forum";
   }
-  return trimmed;
+  if (resolved.origin !== "https://next-path.invalid") {
+    return "/forum";
+  }
+
+  const path = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  return isAuthPath(path) ? "/forum" : path;
 }
 
 export function signInPath(next: string): string {

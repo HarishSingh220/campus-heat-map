@@ -38,6 +38,18 @@ import {
   pluralize,
   signInPath,
 } from "@/lib/format";
+import {
+  buttonClass,
+  FACT_LABEL,
+  FIELD_ERROR,
+  FIELD_HINT,
+  FIELD_INPUT,
+  FIELD_LABEL,
+  FIELD_TEXTAREA,
+  LINK_UNDERLINE,
+  PAGE_PAD,
+  REACTION_EMOJI,
+} from "@/lib/styles";
 import { supabase } from "@/lib/supabase";
 import type { ReactedTopic, User } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-warning";
@@ -258,7 +270,10 @@ function ProfileForm({
           <div className="space-y-2">
             <InlineAlert>{formError}</InlineAlert>
             {sessionExpired ? (
-              <Link href={signInPath("/me")} className="btn btn-primary btn-sm">
+              <Link
+                href={signInPath("/me")}
+                className={buttonClass("primary", { size: "sm" })}
+              >
                 Sign in again
               </Link>
             ) : null}
@@ -270,7 +285,10 @@ function ProfileForm({
 
           <div>
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={PROFILE_FIELD_IDS.displayName} className="field-label">
+              <label
+                htmlFor={PROFILE_FIELD_IDS.displayName}
+                className={FIELD_LABEL}
+              >
                 Display name <span className="font-normal text-faded">(required)</span>
               </label>
               <span className="text-xs tabular-nums text-faded">
@@ -296,15 +314,15 @@ function ProfileForm({
                   ? "profile-display-name-error"
                   : "profile-display-name-hint"
               }
-              className="field-input"
+              className={FIELD_INPUT}
             />
-            <p id="profile-display-name-hint" className="field-hint">
+            <p id="profile-display-name-hint" className={FIELD_HINT}>
               Your byline on the forum. Up to {LIMITS.displayName} characters.
             </p>
             {errors.displayName ? (
               <p
                 id="profile-display-name-error"
-                className="field-error"
+                className={FIELD_ERROR}
                 role="alert"
               >
                 {errors.displayName}
@@ -314,7 +332,10 @@ function ProfileForm({
 
           <div>
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={PROFILE_FIELD_IDS.avatarUrl} className="field-label">
+              <label
+                htmlFor={PROFILE_FIELD_IDS.avatarUrl}
+                className={FIELD_LABEL}
+              >
                 Avatar URL <span className="font-normal text-faded">(optional)</span>
               </label>
               <span className="text-xs tabular-nums text-faded">
@@ -341,16 +362,16 @@ function ProfileForm({
                   ? "profile-avatar-url-error"
                   : "profile-avatar-url-hint"
               }
-              className="field-input"
+              className={FIELD_INPUT}
             />
-            <p id="profile-avatar-url-hint" className="field-hint">
+            <p id="profile-avatar-url-hint" className={FIELD_HINT}>
               A public https link to a square image. Leave blank to use your
               initials, and clear it to remove your current picture.
             </p>
             {errors.avatarUrl ? (
               <p
                 id="profile-avatar-url-error"
-                className="field-error"
+                className={FIELD_ERROR}
                 role="alert"
               >
                 {errors.avatarUrl}
@@ -360,7 +381,7 @@ function ProfileForm({
 
           <div>
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={PROFILE_FIELD_IDS.bio} className="field-label">
+              <label htmlFor={PROFILE_FIELD_IDS.bio} className={FIELD_LABEL}>
                 Bio <span className="font-normal text-faded">(optional)</span>
               </label>
               <span className="text-xs tabular-nums text-faded">
@@ -383,14 +404,14 @@ function ProfileForm({
               aria-describedby={
                 errors.bio ? "profile-bio-error" : "profile-bio-hint"
               }
-              className="field-input"
+              className={FIELD_TEXTAREA}
             />
-            <p id="profile-bio-hint" className="field-hint">
+            <p id="profile-bio-hint" className={FIELD_HINT}>
               A line or two about you, up to {LIMITS.bio} characters. Line
               breaks are kept.
             </p>
             {errors.bio ? (
-              <p id="profile-bio-error" className="field-error" role="alert">
+              <p id="profile-bio-error" className={FIELD_ERROR} role="alert">
                 {errors.bio}
               </p>
             ) : null}
@@ -404,7 +425,7 @@ function ProfileForm({
           <button
             type="submit"
             disabled={saving}
-            className="btn btn-primary w-full sm:w-auto"
+            className={`${buttonClass("primary")} w-full sm:w-auto`}
           >
             {saving ? "Saving…" : "Save changes"}
           </button>
@@ -641,7 +662,7 @@ function ProfileDesk({ userId }: { userId: string }) {
               onRetry={retryProfile}
             />
             {profileState.error?.status === 401 ? (
-              <Link href={signInPath("/me")} className="btn btn-primary">
+              <Link href={signInPath("/me")} className={buttonClass("primary")}>
                 Sign in again
               </Link>
             ) : null}
@@ -698,13 +719,13 @@ function ProfileDesk({ userId }: { userId: string }) {
 
               <dl className="grid grid-cols-1 divide-y divide-ink/30 text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                 <div className="px-4 py-3 sm:px-5">
-                  <dt className="fact-label">Member since</dt>
+                  <dt className={FACT_LABEL}>Member since</dt>
                   <dd className="mt-0.5 font-bold">
                     {formatDate(profile.created_at)}
                   </dd>
                 </div>
                 <div className="px-4 py-3 sm:px-5">
-                  <dt className="fact-label">Posting</dt>
+                  <dt className={FACT_LABEL}>Posting</dt>
                   <dd className="mt-0.5 font-bold leading-snug">
                     {profile.is_verified
                       ? "Verified — can file events"
@@ -712,7 +733,7 @@ function ProfileDesk({ userId }: { userId: string }) {
                   </dd>
                 </div>
                 <div className="px-4 py-3 sm:px-5">
-                  <dt className="fact-label">Reacted to</dt>
+                  <dt className={FACT_LABEL}>Reacted to</dt>
                   <dd className="mt-0.5 font-bold leading-snug">
                     {reactionsState.status === "ready"
                       ? pluralize(reactionsState.total, "notice")
@@ -763,7 +784,7 @@ function ProfileDesk({ userId }: { userId: string }) {
               type="button"
               onClick={refreshAll}
               disabled={refreshingAny}
-              className="btn btn-outline btn-sm flex-1"
+              className={`${buttonClass("outline", { size: "sm" })} flex-1`}
             >
               {refreshingAny ? "Refreshing…" : "Refresh your desk"}
             </button>
@@ -771,7 +792,7 @@ function ProfileDesk({ userId }: { userId: string }) {
               type="button"
               onClick={handleSignOut}
               disabled={signingOut}
-              className="btn btn-danger btn-sm flex-1"
+              className={`${buttonClass("danger", { size: "sm" })} flex-1`}
             >
               {signingOut ? "Signing out…" : "Sign out"}
             </button>
@@ -802,7 +823,7 @@ function ProfileDesk({ userId }: { userId: string }) {
                 type="button"
                 onClick={refreshReactions}
                 disabled={reactionsState.refreshing}
-                className="btn btn-outline btn-sm"
+                className={buttonClass("outline", { size: "sm" })}
               >
                 {reactionsState.refreshing ? "Refreshing…" : "Refresh"}
               </button>
@@ -848,7 +869,10 @@ function ProfileDesk({ userId }: { userId: string }) {
                 onRetry={retryReactions}
               />
               {reactionsState.error?.status === 401 ? (
-                <Link href={signInPath("/me")} className="btn btn-primary btn-sm">
+                <Link
+                  href={signInPath("/me")}
+                  className={buttonClass("primary", { size: "sm" })}
+                >
                   Sign in again
                 </Link>
               ) : null}
@@ -866,7 +890,10 @@ function ProfileDesk({ userId }: { userId: string }) {
                 When something on the forum catches your eye, stamp a reaction
                 on it and it will be filed here for easy reference.
               </p>
-              <Link href="/forum" className="btn btn-primary mt-2 inline-flex">
+              <Link
+                href="/forum"
+                className={`${buttonClass("primary")} mt-2 inline-flex`}
+              >
                 Browse the forum
               </Link>
             </EmptyPanel>
@@ -884,7 +911,7 @@ function ProfileDesk({ userId }: { userId: string }) {
                     <h3 className="mt-1 break-words font-headline text-lg font-bold leading-snug">
                       <Link
                         href={`/forum/${item.id}`}
-                        className="link-underline"
+                        className={LINK_UNDERLINE}
                       >
                         {item.event_name}
                       </Link>
@@ -902,7 +929,7 @@ function ProfileDesk({ userId }: { userId: string }) {
                             <span
                               key={emoji}
                               aria-hidden="true"
-                              className="reaction-emoji"
+                              className={REACTION_EMOJI}
                             >
                               {emoji}
                             </span>
@@ -930,7 +957,7 @@ function ProfileDesk({ userId }: { userId: string }) {
                     type="button"
                     onClick={handleLoadMoreReactions}
                     disabled={reactionsState.loadingMore}
-                    className="btn btn-outline btn-sm"
+                    className={buttonClass("outline", { size: "sm" })}
                   >
                     {reactionsState.loadingMore
                       ? "Loading more…"
@@ -955,7 +982,7 @@ export function MeView() {
   const { user, loading } = useAuth();
 
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <header className="border-b-2 border-ink pb-6">
         <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
           Your desk

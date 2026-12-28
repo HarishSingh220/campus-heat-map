@@ -41,6 +41,15 @@ import {
   pluralize,
   signInPath,
 } from "@/lib/format";
+import {
+  buttonClass,
+  FACT_LABEL,
+  FIELD_HINT,
+  FIELD_LABEL,
+  FIELD_TEXTAREA,
+  LINK_UNDERLINE,
+  PAGE_PAD,
+} from "@/lib/styles";
 import { applyReactions } from "@/lib/topic-utils";
 import { useCurrentPath } from "@/lib/use-current-path";
 import type { Comment, ReactionSummary, Topic } from "@/lib/types";
@@ -138,7 +147,7 @@ function CommentComposer({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="mt-4">
-      <label htmlFor="comment-body" className="field-label">
+      <label htmlFor="comment-body" className={FIELD_LABEL}>
         Add a comment
       </label>
       <textarea
@@ -156,10 +165,10 @@ function CommentComposer({
         disabled={submitting}
         aria-invalid={error ? true : undefined}
         aria-describedby="comment-body-hint"
-        className="field-input"
+        className={FIELD_TEXTAREA}
       />
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <p id="comment-body-hint" className="field-hint !mt-0">
+        <p id="comment-body-hint" className={`${FIELD_HINT} mt-0!`}>
           Be useful and be kind. Line breaks are kept.
         </p>
         <span className="text-xs tabular-nums text-faded">
@@ -170,7 +179,10 @@ function CommentComposer({
         <div className="mt-2 space-y-2">
           <InlineAlert>{error}</InlineAlert>
           {sessionExpired ? (
-            <Link href={signInPath("/forum")} className="btn btn-outline btn-sm">
+            <Link
+              href={signInPath("/forum")}
+              className={buttonClass("outline", { size: "sm" })}
+            >
               Sign in again
             </Link>
           ) : null}
@@ -179,7 +191,7 @@ function CommentComposer({
       <button
         type="submit"
         disabled={submitting}
-        className="btn btn-primary mt-3 w-full sm:w-auto"
+        className={`${buttonClass("primary")} mt-3 w-full sm:w-auto`}
       >
         {submitting ? "Posting…" : "Post comment"}
       </button>
@@ -198,7 +210,7 @@ export function TopicView() {
 
   if (!id) {
     return (
-      <div className="page-pad">
+      <div className={PAGE_PAD}>
         <ErrorPanel
           title="That notice link doesn’t look right."
           message="We couldn’t read the notice reference. Head back to the forum and pick a notice from the board."
@@ -222,7 +234,7 @@ function TopicDetail({ id }: { id: string }) {
 
   if (authLoading) {
     return (
-      <div className="page-pad">
+      <div className={PAGE_PAD}>
         <DetailSkeleton />
       </div>
     );
@@ -230,7 +242,7 @@ function TopicDetail({ id }: { id: string }) {
 
   if (!user) {
     return (
-      <div className="page-pad">
+      <div className={PAGE_PAD}>
         <div className="mx-auto max-w-2xl space-y-4">
           <SignInNotice
             next={currentPath}
@@ -239,7 +251,7 @@ function TopicDetail({ id }: { id: string }) {
             title="Sign in to read this notice"
             message="Event notices on the Chronicle’s forum are for signed-in readers. Sign in and you’ll come straight back to this notice, ready to react and join the comments."
           />
-          <Link href="/" className="btn btn-outline">
+          <Link href="/" className={buttonClass("outline")}>
             Front page
           </Link>
         </div>
@@ -371,7 +383,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
   if (state.status === "loading") {
     return (
-      <div className="page-pad">
+      <div className={PAGE_PAD}>
         <DetailSkeleton />
       </div>
     );
@@ -383,7 +395,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
     if (apiError?.status === 404) {
       return (
-        <div className="page-pad">
+        <div className={PAGE_PAD}>
           <div className="mx-auto max-w-2xl">
             <EmptyPanel
               stamp="Not on file"
@@ -395,10 +407,10 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                 a typo in it. The rest of the noticeboard is still there.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
-                <Link href="/forum" className="btn btn-primary">
+                <Link href="/forum" className={buttonClass("primary")}>
                   Back to the forum
                 </Link>
-                <Link href="/" className="btn btn-outline">
+                <Link href="/" className={buttonClass("outline")}>
                   Front page
                 </Link>
               </div>
@@ -410,7 +422,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
     if (apiError?.status === 403) {
       return (
-        <div className="page-pad">
+        <div className={PAGE_PAD}>
           <div className="mx-auto max-w-2xl">
             <PermissionPanel
               stamp="Sealed"
@@ -422,10 +434,10 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                 right account.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
-                <Link href={signInPath(nextPath)} className="btn btn-primary">
+                <Link href={signInPath(nextPath)} className={buttonClass("primary")}>
                   Sign in
                 </Link>
-                <Link href="/forum" className="btn btn-outline">
+                <Link href="/forum" className={buttonClass("outline")}>
                   Back to the forum
                 </Link>
               </div>
@@ -436,7 +448,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
     }
 
     return (
-      <div className="page-pad">
+      <div className={PAGE_PAD}>
         <div className="mx-auto max-w-2xl space-y-4">
           <ErrorPanel
             title="We couldn’t fetch this notice."
@@ -447,7 +459,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
             code={apiError?.code}
             onRetry={handleRetry}
           />
-          <Link href="/forum" className="btn btn-outline">
+          <Link href="/forum" className={buttonClass("outline")}>
             Back to the forum
           </Link>
         </div>
@@ -463,11 +475,11 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
   const osmUrl = `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lng.toFixed(6)}#map=17/${lat.toFixed(6)}/${lng.toFixed(6)}`;
 
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <article aria-labelledby="topic-headline">
         <Link
           href="/forum"
-          className="link-underline inline-flex min-h-11 items-center text-sm font-bold"
+          className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center text-sm font-bold`}
         >
           <span aria-hidden="true" className="mr-1.5">
             ←
@@ -676,25 +688,25 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
                 <dl className="mt-4 space-y-4">
                   <div>
-                    <dt className="fact-label">Host</dt>
+                    <dt className={FACT_LABEL}>Host</dt>
                     <dd className="mt-0.5 break-words leading-snug">
                       {topic.host}
                     </dd>
                   </div>
                   <div>
-                    <dt className="fact-label">Society</dt>
+                    <dt className={FACT_LABEL}>Society</dt>
                     <dd className="mt-0.5 break-words leading-snug">
                       {topic.society}
                     </dd>
                   </div>
                   <div>
-                    <dt className="fact-label">Venue</dt>
+                    <dt className={FACT_LABEL}>Venue</dt>
                     <dd className="mt-0.5 break-words leading-snug">
                       {topic.location.name}
                     </dd>
                   </div>
                   <div>
-                    <dt className="fact-label">Pin</dt>
+                    <dt className={FACT_LABEL}>Pin</dt>
                     <dd className="mt-0.5 tabular-nums leading-snug">
                       {formatCoordinates(lat, lng)}
                     </dd>
@@ -702,7 +714,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                       href={osmUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="link-underline mt-1 inline-flex min-h-11 items-center text-sm font-bold"
+                      className={`${LINK_UNDERLINE} mt-1 inline-flex min-h-11 items-center text-sm font-bold`}
                     >
                       View pin on OpenStreetMap
                       <span aria-hidden="true" className="ml-1">
@@ -712,7 +724,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                     </a>
                   </div>
                   <div>
-                    <dt className="fact-label">Filed</dt>
+                    <dt className={FACT_LABEL}>Filed</dt>
                     <dd className="mt-0.5 leading-snug">
                       <time dateTime={topic.created_at}>
                         {formatDateTime(topic.created_at)}
@@ -721,13 +733,13 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                   </div>
                   <div className="grid grid-cols-2 gap-4 border-t border-ink/40 pt-3">
                     <div>
-                      <dt className="fact-label">Reactions</dt>
+                      <dt className={FACT_LABEL}>Reactions</dt>
                       <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
                         {topic.reaction_count}
                       </dd>
                     </div>
                     <div>
-                      <dt className="fact-label">Comments</dt>
+                      <dt className={FACT_LABEL}>Comments</dt>
                       <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
                         {commentCount}
                       </dd>

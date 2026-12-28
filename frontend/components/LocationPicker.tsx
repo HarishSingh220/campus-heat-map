@@ -20,6 +20,13 @@ import {
   type GoogleMap,
   type GoogleMarker,
 } from "@/lib/google-maps";
+import {
+  FIELD_ERROR,
+  FIELD_HINT,
+  FIELD_INPUT,
+  FIELD_LABEL,
+  MAP_FRAME,
+} from "@/lib/styles";
 import type { Location } from "@/lib/types";
 
 interface NominatimResult {
@@ -493,7 +500,7 @@ export function LocationPicker({
   return (
     <div className="space-y-4">
       <div>
-        <label htmlFor={venueInputId} className="field-label">
+        <label htmlFor={venueInputId} className={FIELD_LABEL}>
           Venue name <span className="font-normal text-faded">(required)</span>
         </label>
         <input
@@ -509,10 +516,10 @@ export function LocationPicker({
           required
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className="field-input"
+          className={FIELD_INPUT}
         />
         {error ? (
-          <p id={errorId} className="field-error" role="alert">
+          <p id={errorId} className={FIELD_ERROR} role="alert">
             {error}
           </p>
         ) : null}
@@ -520,7 +527,7 @@ export function LocationPicker({
 
       {mode === "fallback" ? (
         <div>
-          <label htmlFor={searchInputId} className="field-label">
+          <label htmlFor={searchInputId} className={FIELD_LABEL}>
             Search for a venue
           </label>
           <input
@@ -531,15 +538,15 @@ export function LocationPicker({
             placeholder="Search OpenStreetMap for a hall, café or street…"
             autoComplete="off"
             aria-describedby={`${hintId}-search`}
-            className="field-input"
+            className={FIELD_INPUT}
           />
-          <p id={`${hintId}-search`} className="field-hint">
+          <p id={`${hintId}-search`} className={FIELD_HINT}>
             Searches OpenStreetMap once you pause typing (at least 3
             characters). Picking a result moves the pin.
           </p>
 
           {searching ? (
-            <p role="status" className="field-hint mt-1 italic">
+            <p role="status" className={`${FIELD_HINT} mt-1 italic`}>
               Searching OpenStreetMap…
             </p>
           ) : null}
@@ -549,7 +556,7 @@ export function LocationPicker({
           ) : null}
 
           {hasSearched && !searching && !searchError && results.length === 0 ? (
-            <p role="status" className="field-hint mt-2">
+            <p role="status" className={`${FIELD_HINT} mt-2`}>
               No places matched “{query.trim()}”. Try a landmark or street name,
               or click the map to pin the venue yourself.
             </p>
@@ -588,7 +595,7 @@ export function LocationPicker({
 
       <div>
         {mode === "loading" ? (
-          <div className="map-frame flex items-center justify-center">
+          <div className={`${MAP_FRAME} flex items-center justify-center`}>
             <div className="flex flex-col items-center gap-2 px-4 text-center">
               <Stamp tone="ink" size="sm">
                 Loading map
@@ -603,7 +610,7 @@ export function LocationPicker({
           <>
             {mode === "google" ? (
               <div className="mb-3">
-                <label htmlFor={searchInputId} className="field-label">
+                <label htmlFor={searchInputId} className={FIELD_LABEL}>
                   Search for a venue
                 </label>
                 <input
@@ -612,7 +619,7 @@ export function LocationPicker({
                   type="text"
                   placeholder="Search on Google Maps…"
                   autoComplete="off"
-                  className="field-input"
+                  className={FIELD_INPUT}
                 />
               </div>
             ) : null}
@@ -620,7 +627,7 @@ export function LocationPicker({
               ref={mapContainerRef}
               role="region"
               aria-label="Venue pin map"
-              className="map-frame"
+              className={MAP_FRAME}
             />
           </>
         )}
@@ -637,7 +644,7 @@ export function LocationPicker({
           </span>
         </div>
 
-        <p id={hintId} className="field-hint mt-2">
+        <p id={hintId} className={`${FIELD_HINT} mt-2`}>
           Click or tap the map to drop the pin, then drag it to fine-tune the
           spot. This pins the venue — it never asks for your device location.
         </p>
@@ -659,7 +666,7 @@ export function LocationPicker({
         ) : null}
 
         {mode === "google" ? (
-          <p className="field-hint mt-2">
+          <p className={`${FIELD_HINT} mt-2`}>
             Google Maps is active. Search for a venue, then click or drag the
             pin to fine-tune it. Search and map data © Google.
           </p>

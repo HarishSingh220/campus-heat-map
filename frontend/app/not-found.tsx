@@ -1,10 +1,11 @@
 import Link from "next/link";
 
 import { Stamp } from "@/components/Stamp";
+import { buttonClass, PAGE_PAD } from "@/lib/styles";
 
 export default function NotFound() {
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <div className="mx-auto max-w-2xl border-2 border-ink p-5 sm:p-8">
         <Stamp tone="red" tilt="left">
           404 — Not on file
@@ -17,10 +18,10 @@ export default function NotFound() {
           down. The front page and the forum are still on the stands.
         </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-          <Link href="/" className="btn btn-primary">
+          <Link href="/" className={buttonClass("primary")}>
             Back to the front page
           </Link>
-          <Link href="/forum" className="btn btn-outline">
+          <Link href="/forum" className={buttonClass("outline")}>
             Read the forum
           </Link>
         </div>

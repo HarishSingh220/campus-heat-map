@@ -7,11 +7,19 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
 import { useAuth } from "@/components/AuthProvider";
 import { InlineAlert, LoadingPanel } from "@/components/Feedback";
+import { OAuthButtons } from "@/components/OAuthButtons";
 import { Stamp } from "@/components/Stamp";
 import { authErrorMessage } from "@/lib/account";
 import { LIMITS } from "@/lib/constants";
 import { safeNextPath, signInPath } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
+import {
+  buttonClass,
+  FIELD_HINT,
+  FIELD_INPUT,
+  FIELD_LABEL,
+  LINK_UNDERLINE,
+} from "@/lib/styles";
 
 export function SignUpView() {
   const router = useRouter();
@@ -134,7 +142,7 @@ export function SignUpView() {
             Nothing after a few minutes? Check your spam or promotions folder.
             You won’t be able to sign in until the address is confirmed.
           </p>
-          <Link href={signInPath(nextPath)} className="btn btn-primary">
+          <Link href={signInPath(nextPath)} className={buttonClass("primary")}>
             Go to sign in
           </Link>
         </div>
@@ -144,14 +152,16 @@ export function SignUpView() {
             New contributor
           </h2>
           <p className="mt-1 text-sm text-faded">
-            It takes less than a minute.
+            It takes less than a minute. Use Google, GitHub or your email.
           </p>
+
+          <OAuthButtons nextPath={nextPath} disabled={submitting} />
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {error ? <InlineAlert>{error}</InlineAlert> : null}
 
             <div>
-              <label htmlFor="sign-up-name" className="field-label">
+              <label htmlFor="sign-up-name" className={FIELD_LABEL}>
                 Display name
               </label>
               <input
@@ -169,17 +179,17 @@ export function SignUpView() {
                 }}
                 aria-describedby="sign-up-name-hint"
                 aria-invalid={error ? true : undefined}
-                className="field-input"
+                className={FIELD_INPUT}
                 placeholder="e.g. Ada Lovelace"
               />
-              <p id="sign-up-name-hint" className="field-hint">
+              <p id="sign-up-name-hint" className={FIELD_HINT}>
                 This is the byline readers will see, up to{" "}
                 {LIMITS.displayName} characters.
               </p>
             </div>
 
             <div>
-              <label htmlFor="sign-up-email" className="field-label">
+              <label htmlFor="sign-up-email" className={FIELD_LABEL}>
                 Email
               </label>
               <input
@@ -197,17 +207,17 @@ export function SignUpView() {
                 }}
                 aria-describedby="sign-up-email-hint"
                 aria-invalid={error ? true : undefined}
-                className="field-input"
+                className={FIELD_INPUT}
                 placeholder="you@campus.ac.uk"
               />
-              <p id="sign-up-email-hint" className="field-hint">
+              <p id="sign-up-email-hint" className={FIELD_HINT}>
                 A campus email helps with verification later. We use it only
                 for sign-in and account notices.
               </p>
             </div>
 
             <div>
-              <label htmlFor="sign-up-password" className="field-label">
+              <label htmlFor="sign-up-password" className={FIELD_LABEL}>
                 Password
               </label>
               <div className="relative">
@@ -225,7 +235,7 @@ export function SignUpView() {
                   }}
                   aria-describedby="sign-up-password-hint"
                   aria-invalid={error ? true : undefined}
-                  className="field-input pr-20"
+                  className={`${FIELD_INPUT} pr-20`}
                 />
                 <button
                   type="button"
@@ -237,7 +247,7 @@ export function SignUpView() {
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </div>
-              <p id="sign-up-password-hint" className="field-hint">
+              <p id="sign-up-password-hint" className={FIELD_HINT}>
                 At least 6 characters.
               </p>
             </div>
@@ -245,7 +255,7 @@ export function SignUpView() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn btn-primary btn-block"
+              className={buttonClass("primary", { block: true })}
             >
               {submitting ? "Creating your account…" : "Create account"}
             </button>
@@ -256,7 +266,7 @@ export function SignUpView() {
               Already have a press pass?{" "}
               <Link
                 href={signInPath(nextPath)}
-                className="link-underline font-bold"
+                className={`${LINK_UNDERLINE} font-bold`}
               >
                 Sign in
               </Link>

@@ -24,6 +24,12 @@ import {
 } from "@/lib/api";
 import { PAGE_SIZE } from "@/lib/constants";
 import { formatClock, pluralize, signInPath } from "@/lib/format";
+import {
+  buttonClass,
+  FACT_LABEL,
+  LINK_UNDERLINE,
+  PAGE_PAD,
+} from "@/lib/styles";
 import { applyReactions } from "@/lib/topic-utils";
 import { useCurrentPath } from "@/lib/use-current-path";
 import type { ReactionSummary, Topic, User } from "@/lib/types";
@@ -109,7 +115,7 @@ function ForumMasthead({
 /** Shown instead of the noticeboard when nobody is signed in. No API calls. */
 function SignedOutForum({ nextPath }: { nextPath: string }) {
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <ForumMasthead signedIn={false} />
       <div className="mt-6 max-w-2xl">
         <SignInNotice
@@ -204,19 +210,19 @@ function PostEventGate({ userId }: { userId: string }) {
           <button
             type="button"
             onClick={retry}
-            className="btn btn-outline btn-sm"
+            className={buttonClass("outline", { size: "sm" })}
           >
             Try again
           </button>
           {needsSignIn ? (
             <Link
               href={signInPath("/forum")}
-              className="btn btn-primary btn-sm"
+              className={buttonClass("primary", { size: "sm" })}
             >
               Sign in again
             </Link>
           ) : (
-            <Link href="/me" className="btn btn-outline btn-sm">
+            <Link href="/me" className={buttonClass("outline", { size: "sm" })}>
               Open your desk
             </Link>
           )}
@@ -244,7 +250,7 @@ function PostEventGate({ userId }: { userId: string }) {
         </p>
         <Link
           href="/me"
-          className="link-underline mt-2 inline-flex min-h-11 items-center text-sm font-bold"
+          className={`${LINK_UNDERLINE} mt-2 inline-flex min-h-11 items-center text-sm font-bold`}
         >
           View your account status
         </Link>
@@ -255,13 +261,13 @@ function PostEventGate({ userId }: { userId: string }) {
   return (
     <div className="border-2 border-ink p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="fact-label">Verified contributor</p>
+        <p className={FACT_LABEL}>Verified contributor</p>
         <VerifiedSeal />
       </div>
       <h2 className="mt-2 font-headline text-xl font-extrabold leading-tight">
         Got something to announce?
       </h2>
-      <Link href="/forum/new" className="btn btn-primary mt-3 w-full">
+      <Link href="/forum/new" className={`${buttonClass("primary")} mt-3 w-full`}>
         Post an event
       </Link>
     </div>
@@ -408,7 +414,7 @@ function ForumDesk({ userId }: { userId: string }) {
   const remaining = Math.max(0, forum.total - forum.items.length);
 
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <ForumMasthead signedIn>
         <PostEventGate key={userId} userId={userId} />
       </ForumMasthead>
@@ -433,7 +439,7 @@ function ForumDesk({ userId }: { userId: string }) {
             type="button"
             onClick={handleRefresh}
             disabled={forum.refreshing}
-            className="btn btn-outline btn-sm"
+            className={buttonClass("outline", { size: "sm" })}
           >
             {forum.refreshing ? "Refreshing…" : "Refresh"}
           </button>
@@ -478,7 +484,7 @@ function ForumDesk({ userId }: { userId: string }) {
           </p>
           <Link
             href="/forum/new"
-            className="btn btn-primary mt-2 inline-flex"
+            className={`${buttonClass("primary")} mt-2 inline-flex`}
           >
             Post an event
           </Link>
@@ -512,7 +518,7 @@ function ForumDesk({ userId }: { userId: string }) {
                   <button
                     type="button"
                     onClick={handleLoadMore}
-                    className="link-underline min-h-11 text-ink"
+                    className={`${LINK_UNDERLINE} min-h-11 text-ink`}
                   >
                     Try again
                   </button>
@@ -522,7 +528,7 @@ function ForumDesk({ userId }: { userId: string }) {
                 type="button"
                 onClick={handleLoadMore}
                 disabled={forum.loadingMore}
-                className="btn btn-outline"
+                className={buttonClass("outline")}
               >
                 {forum.loadingMore
                   ? "Loading more notices…"
@@ -547,7 +553,7 @@ export function ForumView() {
 
   if (authLoading) {
     return (
-      <div className="page-pad">
+      <div className={PAGE_PAD}>
         <ForumMasthead signedIn={false} />
         <LoadingPanel
           className="mt-6"

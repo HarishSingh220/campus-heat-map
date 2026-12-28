@@ -1,6 +1,7 @@
 "use client";
 
 import { ErrorPanel } from "@/components/Feedback";
+import { PAGE_PAD } from "@/lib/styles";
 
 export default function GlobalError({
   error,
@@ -10,7 +11,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <div className="mx-auto max-w-2xl">
         <ErrorPanel
           title="The presses jammed."

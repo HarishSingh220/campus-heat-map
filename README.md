@@ -73,6 +73,42 @@ npm run dev                                 # http://localhost:3000
 uses Google Maps (Places + Geocoder); when empty it falls back to MapLibre GL JS
 with OpenStreetMap tiles and Nominatim search.
 
+Styling is Tailwind CSS v4 utilities. Theme tokens (palette, fonts, shadows, the
+sheet animation and the `desk:` 900px breakpoint) live in
+`frontend/app/globals.css`; repeated utility recipes (buttons, fields, chips,
+page padding) are readable constants in `frontend/lib/styles.ts`; components put
+the utilities straight in JSX. Only base document defaults, MapLibre control
+overrides and the reduced-motion safety net remain as plain CSS.
+
+### 5. Social sign-in (Google and GitHub OAuth)
+
+OAuth is handled by Supabase Auth; the frontend only calls
+`supabase.auth.signInWithOAuth({ provider: "google" | "github" })` and reuses the
+existing Supabase session. No OAuth client secret or extra frontend environment
+variable is needed — the client ID and secret are stored only in the Supabase
+Dashboard.
+
+1. In Google Cloud Console (APIs & Services → Credentials), create an OAuth 2.0
+   Web client. Add this **Authorized redirect URI**:
+   `https://<project-ref>.supabase.co/auth/v1/callback`. Add your local
+   (`http://localhost:3000`) and production origins under **Authorized
+   JavaScript origins**.
+2. In GitHub (Settings → Developer settings → OAuth Apps), create an OAuth App
+   with the same **Authorization callback URL**:
+   `https://<project-ref>.supabase.co/auth/v1/callback`
+3. In the Supabase Dashboard → Authentication → Sign In / Providers, enable
+   **Google** and **GitHub** and paste each provider's client ID and secret.
+4. In Supabase → Authentication → URL Configuration, add these **Redirect URLs**
+   (the app redirects OAuth callbacks to `/auth/callback`):
+   - `http://localhost:3000/auth/callback`
+   - `https://<your-production-origin>/auth/callback`
+
+   Set the Site URL to the production origin. OAuth metadata (name, avatar) is
+   copied into new `public.profiles` rows by migration
+   `supabase/migrations/20261228000004_oauth_profile_metadata.sql`, so apply the
+   migrations before testing sign-in. OAuth accounts start with
+   `is_verified = false`, exactly like email sign-ups.
+
 ## API overview
 
 All endpoints except `GET /api/health` require `Authorization: Bearer <supabase access token>`.
@@ -94,9 +130,14 @@ Allowed reactions: 👍 ❤️ 😂 🎉 🔥 👀 😮 😢.
 
 ## Auth model
 
-Supabase Auth (email + password). Flask verifies the Supabase access token against
-the project JWKS, takes the user ID only from the verified token, and calls
-PostgREST with the user's own token so Row Level Security applies. The forum is
+Supabase Auth (email + password, Google OAuth and GitHub OAuth). Flask verifies the
+Supabase access token against the project JWKS, takes the user ID only from the
+verified token, and calls PostgREST with the user's own token so Row Level
+Security applies. OAuth sessions return through the frontend `/auth/callback` page
+and use the same access tokens and API endpoints as password sign-ins; the OAuth
+flow only runs in the browser with the publishable key. New OAuth profiles take
+their display name and https avatar from provider metadata (never from the email
+address) and remain unverified until a moderator marks them verified. The forum is
 visible to signed-in users only; the `anon` role has no table access.
 
 ## Deployment notes

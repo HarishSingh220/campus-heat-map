@@ -10,6 +10,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { SheetMotion } from "@/components/SheetMotion";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { DESK_FRAME, SHEET, SKIP_LINK } from "@/lib/styles";
 import "./globals.css";
 
 const mastheadFont = UnifrakturMaguntia({
@@ -55,12 +56,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${mastheadFont.variable} ${headlineFont.variable} ${bodyFont.variable}`}
     >
       <body>
-        <a href="#main" className="skip-link">
+        <a href="#main" className={SKIP_LINK}>
           Skip to content
         </a>
         <AuthProvider>
-          <div className="desk-frame">
-            <div className="sheet">
+          <div className={DESK_FRAME}>
+            <div className={SHEET}>
               <SiteHeader />
               <SheetMotion>{children}</SheetMotion>
               <SiteFooter />

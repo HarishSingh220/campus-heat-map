@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { LINK_UNDERLINE } from "@/lib/styles";
+
 export function SiteFooter() {
   return (
     <footer className="border-t-2 border-ink px-4 py-6 sm:px-8">
@@ -12,10 +14,16 @@ export function SiteFooter() {
           contributors.
         </p>
         <div className="flex gap-5 text-sm font-bold">
-          <Link href="/forum" className="link-underline inline-flex min-h-11 items-center">
+          <Link
+            href="/forum"
+            className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center`}
+          >
             Forum
           </Link>
-          <Link href="/me" className="link-underline inline-flex min-h-11 items-center">
+          <Link
+            href="/me"
+            className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center`}
+          >
             Your desk
           </Link>
         </div>

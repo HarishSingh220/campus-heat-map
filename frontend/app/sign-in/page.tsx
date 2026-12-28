@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { LoadingPanel } from "@/components/Feedback";
+import { PAGE_PAD } from "@/lib/styles";
 import { SignInView } from "./SignInView";
 
 export const metadata: Metadata = {
@@ -13,7 +14,7 @@ export default function SignInPage() {
   return (
     <Suspense
       fallback={
-        <div className="page-pad">
+        <div className={PAGE_PAD}>
           <div className="mx-auto max-w-2xl">
             <LoadingPanel label="Checking your press pass…" />
           </div>

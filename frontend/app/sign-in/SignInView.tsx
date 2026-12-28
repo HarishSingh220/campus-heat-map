@@ -7,9 +7,16 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
 import { useAuth } from "@/components/AuthProvider";
 import { InlineAlert, LoadingPanel } from "@/components/Feedback";
+import { OAuthButtons } from "@/components/OAuthButtons";
 import { authErrorMessage } from "@/lib/account";
 import { safeNextPath, signUpPath } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
+import {
+  buttonClass,
+  FIELD_INPUT,
+  FIELD_LABEL,
+  LINK_UNDERLINE,
+} from "@/lib/styles";
 
 export function SignInView() {
   const router = useRouter();
@@ -79,14 +86,16 @@ export function SignInView() {
             Returning reader
           </h2>
           <p className="mt-1 text-sm text-faded">
-            Use the email and password you signed up with.
+            Use Google or GitHub, or the email and password you signed up with.
           </p>
+
+          <OAuthButtons nextPath={nextPath} disabled={submitting} />
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {error ? <InlineAlert>{error}</InlineAlert> : null}
 
             <div>
-              <label htmlFor="sign-in-email" className="field-label">
+              <label htmlFor="sign-in-email" className={FIELD_LABEL}>
                 Email
               </label>
               <input
@@ -103,13 +112,13 @@ export function SignInView() {
                   if (error) setError(null);
                 }}
                 aria-invalid={error ? true : undefined}
-                className="field-input"
+                className={FIELD_INPUT}
                 placeholder="you@campus.ac.uk"
               />
             </div>
 
             <div>
-              <label htmlFor="sign-in-password" className="field-label">
+              <label htmlFor="sign-in-password" className={FIELD_LABEL}>
                 Password
               </label>
               <div className="relative">
@@ -125,7 +134,7 @@ export function SignInView() {
                     if (error) setError(null);
                   }}
                   aria-invalid={error ? true : undefined}
-                  className="field-input pr-20"
+                  className={`${FIELD_INPUT} pr-20`}
                 />
                 <button
                   type="button"
@@ -142,7 +151,7 @@ export function SignInView() {
             <button
               type="submit"
               disabled={submitting}
-              className="btn btn-primary btn-block"
+              className={buttonClass("primary", { block: true })}
             >
               {submitting ? "Checking the rolls…" : "Sign in"}
             </button>
@@ -153,7 +162,7 @@ export function SignInView() {
               New to the Chronicle?{" "}
               <Link
                 href={signUpPath(nextPath)}
-                className="link-underline font-bold"
+                className={`${LINK_UNDERLINE} font-bold`}
               >
                 Create an account
               </Link>

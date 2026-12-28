@@ -3,6 +3,14 @@ import Link from "next/link";
 
 import { HomeAuthActions } from "@/components/HomeAuthActions";
 import { Stamp } from "@/components/Stamp";
+import {
+  buttonClass,
+  FACT_LABEL,
+  LINK_UNDERLINE,
+  PAGE_PAD,
+  RULE_DOUBLE,
+  STEP_NUMBER,
+} from "@/lib/styles";
 
 export const metadata: Metadata = {
   title: { absolute: "The Campus Chronicle" },
@@ -46,7 +54,7 @@ const BRIEFS = [
 
 export default function HomePage() {
   return (
-    <div className="page-pad">
+    <div className={PAGE_PAD}>
       <section
         aria-labelledby="lead-headline"
         className="grid gap-8 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] lg:gap-10"
@@ -84,7 +92,7 @@ export default function HomePage() {
           </p>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <Link href="/forum" className="btn btn-primary">
+            <Link href="/forum" className={buttonClass("primary")}>
               Read the forum
             </Link>
             <HomeAuthActions variant="hero" />
@@ -107,13 +115,13 @@ export default function HomePage() {
             </Stamp>
           </div>
 
-          <div className="rule-double my-4" />
+          <div className={`${RULE_DOUBLE} my-4`} />
 
-          <p className="fact-label">How to file a notice</p>
+          <p className={FACT_LABEL}>How to file a notice</p>
           <ol className="mt-3 space-y-4">
             {STEPS.map((step, index) => (
               <li key={step.title} className="flex gap-3">
-                <span className="step-number" aria-hidden="true">
+                <span className={STEP_NUMBER} aria-hidden="true">
                   {index + 1}
                 </span>
                 <div className="min-w-0">
@@ -134,7 +142,7 @@ export default function HomePage() {
         </aside>
       </section>
 
-      <div className="rule-double my-8" />
+      <div className={`${RULE_DOUBLE} my-8`} />
 
       <section aria-label="Inside the edition">
         <div className="grid gap-8 md:grid-cols-3 md:gap-0">
@@ -151,7 +159,7 @@ export default function HomePage() {
               </p>
               <Link
                 href={brief.href}
-                className="link-underline mt-3 inline-flex min-h-11 items-center font-bold"
+                className={`${LINK_UNDERLINE} mt-3 inline-flex min-h-11 items-center font-bold`}
               >
                 {brief.cta}
               </Link>
@@ -160,7 +168,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <div className="rule-double my-8" />
+      <div className={`${RULE_DOUBLE} my-8`} />
 
       <section
         aria-labelledby="privacy-heading"

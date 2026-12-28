@@ -7,6 +7,14 @@ import { InlineAlert } from "@/components/Feedback";
 import { addReaction, removeReaction, toApiError } from "@/lib/api";
 import { ALLOWED_REACTIONS, reactionLabel } from "@/lib/constants";
 import { signInPath } from "@/lib/format";
+import {
+  LINK_UNDERLINE,
+  REACTION_ADD,
+  REACTION_CHIP_STATIC,
+  REACTION_COUNT,
+  REACTION_EMOJI,
+  reactionChipClass,
+} from "@/lib/styles";
 import type { ReactionSummary } from "@/lib/types";
 
 interface ReactionBarProps {
@@ -87,7 +95,6 @@ export function ReactionBar({
         <div className="flex flex-wrap items-center gap-1.5">
           {chips.map((summary) => {
             const active = activeSet.has(summary.emoji);
-            const busy = busyEmoji === summary.emoji;
             const label = reactionLabel(summary.emoji);
             if (interactive) {
               return (
@@ -98,14 +105,12 @@ export function ReactionBar({
                   disabled={busyEmoji !== null}
                   aria-pressed={active}
                   aria-label={`${active ? "Remove" : "Add"} ${label} reaction, ${summary.count} so far`}
-                  className={`reaction-chip ${active ? "reaction-chip--active" : ""} ${
-                    busy ? "reaction-chip--busy" : ""
-                  }`}
+                  className={reactionChipClass({ active })}
                 >
-                  <span aria-hidden="true" className="reaction-emoji">
+                  <span aria-hidden="true" className={REACTION_EMOJI}>
                     {summary.emoji}
                   </span>
-                  <span aria-hidden="true" className="reaction-count">
+                  <span aria-hidden="true" className={REACTION_COUNT}>
                     {summary.count}
                   </span>
                 </button>
@@ -114,14 +119,14 @@ export function ReactionBar({
             return (
               <span
                 key={summary.emoji}
-                className="reaction-chip reaction-chip--static"
+                className={REACTION_CHIP_STATIC}
                 title={`${label} reaction`}
               >
-                <span aria-hidden="true" className="reaction-emoji">
+                <span aria-hidden="true" className={REACTION_EMOJI}>
                   {summary.emoji}
                 </span>
                 <span className="sr-only">{label} reaction:</span>
-                <span aria-hidden="true" className="reaction-count">
+                <span aria-hidden="true" className={REACTION_COUNT}>
                   {summary.count}
                 </span>
               </span>
@@ -136,7 +141,7 @@ export function ReactionBar({
               aria-label={
                 paletteOpen ? "Close reaction picker" : "Add a reaction"
               }
-              className="reaction-add"
+              className={REACTION_ADD}
             >
               {paletteOpen ? "Close" : "+ React"}
             </button>
@@ -157,7 +162,6 @@ export function ReactionBar({
             className="flex flex-wrap gap-1.5 border border-ink/40 p-1.5"
           >
             {pendingIds.map((emoji) => {
-              const busy = busyEmoji === emoji;
               return (
                 <button
                   key={emoji}
@@ -166,9 +170,9 @@ export function ReactionBar({
                   disabled={busyEmoji !== null}
                   aria-label={`React with ${reactionLabel(emoji)}`}
                   title={reactionLabel(emoji)}
-                  className={`reaction-chip ${busy ? "reaction-chip--busy" : ""}`}
+                  className={reactionChipClass()}
                 >
-                  <span aria-hidden="true" className="reaction-emoji">
+                  <span aria-hidden="true" className={REACTION_EMOJI}>
                     {emoji}
                   </span>
                 </button>
@@ -188,7 +192,6 @@ export function ReactionBar({
         {ALLOWED_REACTIONS.map((emoji) => {
           const count = countFor(emoji);
           const active = activeSet.has(emoji);
-          const busy = busyEmoji === emoji;
           const label = reactionLabel(emoji);
           return (
             <button
@@ -205,15 +208,13 @@ export function ReactionBar({
                   : `${label} reaction, ${count} so far`
               }
               title={!interactive ? "Sign in to react" : undefined}
-              className={`reaction-chip ${active ? "reaction-chip--active" : ""} ${
-                busy ? "reaction-chip--busy" : ""
-              }`}
+              className={reactionChipClass({ active })}
             >
-              <span aria-hidden="true" className="reaction-emoji">
+              <span aria-hidden="true" className={REACTION_EMOJI}>
                 {emoji}
               </span>
               {count > 0 ? (
-                <span aria-hidden="true" className="reaction-count">
+                <span aria-hidden="true" className={REACTION_COUNT}>
                   {count}
                 </span>
               ) : null}
@@ -231,7 +232,7 @@ export function ReactionBar({
           Reactions are reserved for signed-in readers.{" "}
           <Link
             href={signInPath(nextPath)}
-            className="link-underline font-bold text-ink"
+            className={`${LINK_UNDERLINE} font-bold text-ink`}
           >
             Sign in to react
           </Link>

@@ -9,6 +9,7 @@ import { Stamp } from "@/components/Stamp";
 import { VerifiedSeal } from "@/components/VerifiedSeal";
 import { deleteTopic } from "@/lib/api";
 import { formatDate, pluralize } from "@/lib/format";
+import { FACT_LABEL, LINK_UNDERLINE } from "@/lib/styles";
 import type { ReactionSummary, Topic } from "@/lib/types";
 
 interface TopicCardProps {
@@ -90,17 +91,17 @@ export function TopicCard({
 
           <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-ink/30 pt-3 text-[0.95rem] sm:grid-cols-3">
             <div className="min-w-0">
-              <dt className="fact-label">Host</dt>
+              <dt className={FACT_LABEL}>Host</dt>
               <dd className="mt-0.5 break-words leading-snug">{topic.host}</dd>
             </div>
             <div className="min-w-0">
-              <dt className="fact-label">Society</dt>
+              <dt className={FACT_LABEL}>Society</dt>
               <dd className="mt-0.5 break-words leading-snug">
                 {topic.society}
               </dd>
             </div>
             <div className="col-span-2 min-w-0 sm:col-span-1">
-              <dt className="fact-label">Where</dt>
+              <dt className={FACT_LABEL}>Where</dt>
               <dd className="mt-0.5 break-words leading-snug">
                 {topic.location.name}
               </dd>
@@ -109,7 +110,7 @@ export function TopicCard({
         </div>
 
         <aside className="flex min-w-0 flex-col gap-3 lg:border-l lg:border-ink/30 lg:pl-6">
-          <p className="fact-label">Reactions</p>
+          <p className={FACT_LABEL}>Reactions</p>
           <ReactionBar
             variant="compact"
             topicId={topic.id}
@@ -124,7 +125,7 @@ export function TopicCard({
           <div className="mt-auto flex flex-wrap items-start justify-between gap-3 border-t border-ink/30 pt-3">
             <Link
               href={`${detailPath}#comments`}
-              className="link-underline inline-flex min-h-11 items-center text-sm font-bold"
+              className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center text-sm font-bold`}
             >
               {pluralize(topic.comment_count, "comment")}
             </Link>
