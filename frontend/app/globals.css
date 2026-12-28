@@ -1,26 +1,645 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --newsprint: #e8dfc8;
+  --newsprint-dim: #d9cfb6;
+  --ink: #1d1a15;
+  --faded: #4f483c;
+  --stamp: #8f2418;
+  --desk: #3a2b20;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-newsprint: var(--newsprint);
+  --color-newsprint-dim: var(--newsprint-dim);
+  --color-ink: var(--ink);
+  --color-faded: var(--faded);
+  --color-stamp: var(--stamp);
+  --color-desk: var(--desk);
+  --font-masthead: var(--font-chronicle-masthead), "UnifrakturMaguntia",
+    "Old English Text MT", serif;
+  --font-headline: var(--font-chronicle-headline), "Playfair Display", Georgia,
+    "Times New Roman", serif;
+  --font-body: var(--font-chronicle-body), "Old Standard TT", Georgia,
+    "Times New Roman", serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    min-height: 100%;
+    background-color: var(--desk);
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--desk);
+    color: var(--ink);
+    font-family: var(--font-chronicle-body), "Old Standard TT", Georgia,
+      "Times New Roman", serif;
+    font-size: 1rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: rgba(143, 36, 24, 0.18);
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-chronicle-headline), "Playfair Display", Georgia,
+      "Times New Roman", serif;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    touch-action: manipulation;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background-color: var(--stamp);
+    color: var(--newsprint);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--stamp);
+    outline-offset: 3px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+/* ---------- The sheet on the desk ---------- */
+
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  background-color: var(--ink);
+  color: var(--newsprint);
+  padding: 0.65rem 1rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 2px solid var(--newsprint);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.desk-frame {
+  --desk-pad-y: 0.5rem;
+  --desk-pad-x: 0.5rem;
+  display: flex;
+  flex: 1;
+  width: 100%;
+  padding: var(--desk-pad-y) var(--desk-pad-x);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  max-width: 78rem;
+  min-height: calc(100dvh - 2 * var(--desk-pad-y));
+  margin: 0 auto;
+  background-color: var(--newsprint);
+  color: var(--ink);
+}
+
+@media (min-width: 640px) {
+  .desk-frame {
+    --desk-pad-y: 1rem;
+    --desk-pad-x: 1rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .desk-frame {
+    --desk-pad-y: 1.9rem;
+    --desk-pad-x: 1.75rem;
+  }
+
+  .sheet {
+    outline: 1px solid var(--ink);
+    box-shadow: 10px 10px 0 rgba(0, 0, 0, 0.35);
+  }
+}
+
+.sheet-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sheet-page {
+  flex: 1;
+  min-width: 0;
+  animation: sheet-spin-in 520ms cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+@keyframes sheet-spin-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-1.1deg) scale(0.986);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+.page-pad {
+  padding: 1.5rem 1rem 2.5rem;
+}
+
+@media (min-width: 640px) {
+  .page-pad {
+    padding: 2rem 2rem 3rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page-pad {
+    padding: 2.25rem 2rem 3.25rem;
+  }
+}
+
+/* ---------- Rules ---------- */
+
+.rule-double {
+  height: 6px;
+  border-top: 3px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+}
+
+/* ---------- Rubber stamps ---------- */
+
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.28rem 0.62rem 0.22rem;
+  border: 2px solid currentColor;
+  border-radius: 0;
+  box-shadow:
+    inset 0 0 0 1.5px var(--newsprint),
+    inset 0 0 0 2.5px currentColor;
+  font-family: var(--font-chronicle-body), "Old Standard TT", Georgia, serif;
+  font-weight: 700;
+  font-size: 0.72rem;
+  line-height: 1.15;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+  color: var(--stamp);
+  background-color: transparent;
+}
+
+.stamp--red {
+  color: var(--stamp);
+}
+
+.stamp--ink {
+  color: var(--ink);
+}
+
+.stamp--faded {
+  color: var(--faded);
+}
+
+.stamp--sm {
+  padding: 0.12rem 0.42rem 0.1rem;
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  box-shadow:
+    inset 0 0 0 1px var(--newsprint),
+    inset 0 0 0 2px currentColor;
+}
+
+.stamp--tilt-left {
+  transform: rotate(-2.5deg);
+}
+
+.stamp--tilt-right {
+  transform: rotate(2deg);
+}
+
+/* ---------- Small labels and links ---------- */
+
+.fact-label {
+  font-family: var(--font-chronicle-body), "Old Standard TT", Georgia, serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faded);
+}
+
+.link-underline {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.link-underline:hover {
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--stamp);
+}
+
+/* ---------- Buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.05rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 1rem;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.btn:hover {
+  background-color: var(--ink);
+  color: var(--newsprint);
+}
+
+.btn:active {
+  transform: translate(1px, 1px);
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background-color: var(--stamp);
+  border-color: var(--ink);
+  color: var(--newsprint);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+.btn-primary:hover {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--newsprint);
+}
+
+.btn-primary:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.btn-outline {
+  background-color: transparent;
+  color: var(--ink);
+}
+
+.btn-outline:hover {
+  background-color: var(--ink);
+  color: var(--newsprint);
+}
+
+.btn-danger {
+  border-color: var(--stamp);
+  color: var(--stamp);
+  background-color: transparent;
+}
+
+.btn-danger:hover {
+  background-color: var(--stamp);
+  border-color: var(--stamp);
+  color: var(--newsprint);
+}
+
+.btn-danger-solid {
+  border-color: var(--stamp);
+  background-color: var(--stamp);
+  color: var(--newsprint);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.btn-danger-solid:hover {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--newsprint);
+}
+
+.btn-sm {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+/* ---------- Forms ---------- */
+
+.field-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-family: var(--font-chronicle-body), "Old Standard TT", Georgia, serif;
+  font-weight: 700;
+  font-size: 0.98rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.field-input {
+  display: block;
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.65rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background-color: var(--newsprint);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.45;
+  appearance: none;
+}
+
+.field-input::placeholder {
+  color: var(--faded);
+  opacity: 0.85;
+}
+
+.field-input:focus-visible {
+  outline: 2px solid var(--stamp);
+  outline-offset: 2px;
+}
+
+.field-input[aria-invalid="true"] {
+  border-color: var(--stamp);
+}
+
+textarea.field-input {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+.field-hint {
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--faded);
+}
+
+.field-error {
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--stamp);
+}
+
+.form-section {
+  min-width: 0;
+  margin: 0;
+  padding: 1.15rem 1rem 1.25rem;
+  border: 2px solid var(--ink);
+}
+
+.form-section > legend {
+  padding: 0 0.45rem;
+  margin-left: -0.2rem;
+  font-family: var(--font-chronicle-headline), "Playfair Display", Georgia,
+    serif;
+  font-weight: 800;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.form-section:disabled {
+  opacity: 0.6;
+}
+
+.step-number {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 2px solid var(--ink);
+  font-family: var(--font-chronicle-headline), "Playfair Display", Georgia,
+    serif;
+  font-weight: 800;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+/* ---------- Reactions ---------- */
+
+.reaction-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.7rem;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background-color: var(--newsprint);
+  color: var(--ink);
+  font-family: inherit;
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.reaction-chip:hover:not(:disabled) {
+  background-color: var(--ink);
+  color: var(--newsprint);
+}
+
+.reaction-chip:disabled {
+  cursor: not-allowed;
+}
+
+.reaction-chip--static:disabled,
+span.reaction-chip--static {
+  opacity: 0.9;
+  cursor: default;
+}
+
+button.reaction-chip:disabled {
+  opacity: 0.5;
+}
+
+.reaction-chip--active {
+  background-color: var(--stamp);
+  border-color: var(--stamp);
+  color: var(--newsprint);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.reaction-chip--active:hover:not(:disabled) {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--newsprint);
+}
+
+.reaction-chip--busy {
+  opacity: 0.6;
+}
+
+.reaction-emoji {
+  font-family:
+    "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.reaction-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92rem;
+}
+
+.reaction-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.8rem;
+  border: 2px solid var(--faded);
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--faded);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.reaction-add:hover {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: var(--newsprint);
+}
+
+/* ---------- Venue map ---------- */
+
+.map-frame {
+  position: relative;
+  width: 100%;
+  height: 300px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  background-color: var(--newsprint-dim);
+  font-family: var(--font-chronicle-body), "Old Standard TT", Georgia, serif;
+}
+
+@media (min-width: 640px) {
+  .map-frame {
+    height: 360px;
+  }
+}
+
+.map-frame .maplibregl-ctrl-group {
+  border-radius: 0;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.map-frame .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+}
+
+.map-frame .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--ink);
+}
+
+.map-frame .maplibregl-ctrl-attrib {
+  background-color: rgba(232, 223, 200, 0.92);
+  color: var(--ink);
+  font-family: var(--font-chronicle-body), "Old Standard TT", Georgia, serif;
+  font-size: 11px;
+}
+
+.map-frame .maplibregl-ctrl-attrib a {
+  color: var(--ink);
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-page {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
 }

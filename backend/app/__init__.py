@@ -1,10 +1,53 @@
+"""Flask application factory for the Campus Heatmap API."""
+
 from flask import Flask
+from flask_cors import CORS
+
+from .blueprints.forum import bp as forum_bp
+from .blueprints.health import bp as health_bp
+from .blueprints.me import bp as me_bp
+from .config import load_config, normalize_web_origin
+from .errors import register_error_handlers
+from .extensions import limiter
+from .supabase import close_client
 
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    app.config.from_mapping(load_config())
 
     if test_config is not None:
         app.config.update(test_config)
+
+    if app.config.get("TESTING"):
+        # Ensure the JSON 500 envelope works under the test client too.
+        app.config.setdefault("PROPAGATE_EXCEPTIONS", False)
+        if not test_config or "RATELIMIT_ENABLED" not in test_config:
+            app.config["RATELIMIT_ENABLED"] = False
+
+    web_origin = normalize_web_origin(app.config.get("WEB_ORIGIN"))
+    app.config["WEB_ORIGIN"] = web_origin
+    CORS(
+        app,
+        resources={
+            r"/api/*": {
+                "origins": [web_origin],
+                "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+                "allow_headers": ["Authorization", "Content-Type"],
+            }
+        },
+        supports_credentials=False,
+    )
+
+    limiter.init_app(app)
+    register_error_handlers(app)
+
+    app.register_blueprint(health_bp)
+    app.register_blueprint(me_bp)
+    app.register_blueprint(forum_bp)
+
+    @app.teardown_appcontext
+    def _teardown_supabase_client(exc):
+        close_client()
 
     return app

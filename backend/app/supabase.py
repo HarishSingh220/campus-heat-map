@@ -1,0 +1,184 @@
+"""Minimal PostgREST client using the caller's Supabase token."""
+
+import requests
+from flask import current_app, g
+
+from .errors import ApiError
+
+
+class SupabaseClient:
+    """Per-request PostgREST client.
+
+    Every request carries the user's access token so Row Level Security applies.
+    The publishable (anon) key is used only as the ``apikey`` header; no secret
+    key is ever needed here.
+    """
+
+    def __init__(
+        self,
+        supabase_url: str,
+        publishable_key: str,
+        user_token: str,
+        timeout: float = 10,
+        session: requests.Session | None = None,
+    ):
+        self.base_url = f"{supabase_url.rstrip('/')}/rest/v1"
+        self.timeout = timeout
+        self.session = session or requests.Session()
+        self.session.headers.update(
+            {
+                "apikey": publishable_key,
+                "Authorization": f"Bearer {user_token}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            }
+        )
+
+    def close(self) -> None:
+        self.session.close()
+
+    @staticmethod
+    def _map_error(status: int, payload) -> ApiError:
+        pg_code = payload.get("code") if isinstance(payload, dict) else None
+
+        if pg_code == "PGRST116" or status == 404:
+            return ApiError("not_found", "Resource not found.", 404)
+        if status in (401, 403):
+            # 42501 (insufficient_privilege, usually an RLS denial) and other
+            # upstream authorization failures are reported as forbidden.
+            return ApiError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            )
+        if status == 409:
+            return ApiError("conflict", "Resource already exists.", 409)
+        if status == 400:
+            return ApiError("bad_request", "Malformed request.", 400)
+        if status == 422:
+            return ApiError("validation_error", "Validation failed.", 422)
+        if status == 429:
+            return ApiError(
+                "rate_limited", "Rate limit exceeded. Please try again later.", 429
+            )
+        return ApiError("internal_error", "An unexpected error occurred.", 500)
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params=None,
+        json_body=None,
+        headers=None,
+        with_headers: bool = False,
+    ):
+        url = f"{self.base_url}{path}"
+        try:
+            response = self.session.request(
+                method,
+                url,
+                params=params,
+                json=json_body,
+                headers=headers or None,
+                timeout=self.timeout,
+            )
+        except requests.Timeout as exc:
+            raise ApiError(
+                "internal_error", "An unexpected error occurred.", 500
+            ) from exc
+        except requests.RequestException as exc:
+            raise ApiError(
+                "internal_error", "An unexpected error occurred.", 500
+            ) from exc
+
+        # PostgREST returns 416 with Content-Range when an offset is past the
+        # last row. Treat that as an empty page rather than an error.
+        if response.status_code == 416 and "Content-Range" in response.headers:
+            data = []
+            return (data, response.headers) if with_headers else data
+
+        if not (200 <= response.status_code < 300):
+            payload = None
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = None
+            raise self._map_error(response.status_code, payload)
+
+        if response.status_code == 204 or not response.content:
+            data = None
+        else:
+            try:
+                data = response.json()
+            except ValueError as exc:
+                raise ApiError(
+                    "internal_error", "An unexpected error occurred.", 500
+                ) from exc
+
+        if with_headers:
+            return data, response.headers
+        return data
+
+    def get(self, path, params=None, headers=None, with_headers=False):
+        return self._request(
+            "GET",
+            path,
+            params=params,
+            headers=headers,
+            with_headers=with_headers,
+        )
+
+    def post(self, path, payload=None, params=None, headers=None):
+        return self._request(
+            "POST", path, params=params, json_body=payload, headers=headers
+        )
+
+    def patch(self, path, payload=None, params=None, headers=None):
+        return self._request(
+            "PATCH", path, params=params, json_body=payload, headers=headers
+        )
+
+    def delete(self, path, params=None, headers=None):
+        return self._request("DELETE", path, params=params, headers=headers)
+
+
+def get_client() -> SupabaseClient:
+    """Return this request's PostgREST client (cached on g)."""
+    existing = g.get("_supabase_client")
+    if existing is not None:
+        return existing
+
+    token = g.get("token")
+    if not token:
+        raise ApiError("unauthorized", "Authentication required.", 401)
+
+    factory = current_app.config.get("SUPABASE_CLIENT_FACTORY")
+    if callable(factory):
+        client = factory(token)
+    else:
+        supabase_url = (current_app.config.get("SUPABASE_URL") or "").rstrip("/")
+        publishable_key = current_app.config.get("SUPABASE_PUBLISHABLE_KEY") or ""
+        if not supabase_url or not publishable_key:
+            raise ApiError(
+                "internal_error", "An unexpected error occurred.", 500
+            )
+        try:
+            timeout = float(current_app.config.get("SUPABASE_TIMEOUT", 10))
+        except (TypeError, ValueError):
+            timeout = 10.0
+        client = SupabaseClient(
+            supabase_url, publishable_key, token, timeout=timeout
+        )
+
+    g._supabase_client = client
+    return client
+
+
+def close_client() -> None:
+    client = g.pop("_supabase_client", None)
+    if client is not None and hasattr(client, "close"):
+        try:
+            client.close()
+        except Exception:
+            pass

@@ -1,0 +1,744 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
+
+import { Avatar } from "@/components/Avatar";
+import { useAuth } from "@/components/AuthProvider";
+import { DeleteControl } from "@/components/DeleteControl";
+import {
+  EmptyPanel,
+  ErrorPanel,
+  InlineAlert,
+  LoadingPanel,
+  PermissionPanel,
+  SignInNotice,
+  SkeletonLines,
+  StaleNotice,
+} from "@/components/Feedback";
+import { ReactionBar } from "@/components/ReactionBar";
+import { Stamp } from "@/components/Stamp";
+import { VerifiedSeal } from "@/components/VerifiedSeal";
+import {
+  createComment,
+  deleteComment,
+  deleteTopic,
+  getTopic,
+  isAbortError,
+  toApiError,
+  type ApiError,
+} from "@/lib/api";
+import { LIMITS } from "@/lib/constants";
+import {
+  formatCoordinates,
+  formatDateTime,
+  pluralize,
+  signInPath,
+} from "@/lib/format";
+import { applyReactions } from "@/lib/topic-utils";
+import { useCurrentPath } from "@/lib/use-current-path";
+import type { Comment, ReactionSummary, Topic } from "@/lib/types";
+import { useUnsavedChangesWarning } from "@/lib/use-unsaved-warning";
+
+interface DetailState {
+  status: "loading" | "ready" | "error";
+  topic: Topic | null;
+  comments: Comment[];
+  error: ApiError | null;
+  loadedAt: number | null;
+  staleError: ApiError | null;
+  refreshing: boolean;
+}
+
+const INITIAL_STATE: DetailState = {
+  status: "loading",
+  topic: null,
+  comments: [],
+  error: null,
+  loadedAt: null,
+  staleError: null,
+  refreshing: false,
+};
+
+function DetailSkeleton() {
+  return (
+    <div role="status" aria-live="polite" className="space-y-6">
+      <span className="sr-only">Loading this notice…</span>
+      <div className="space-y-3 border-b-2 border-ink pb-6">
+        <div className="h-3 w-36 bg-ink/15 motion-safe:animate-pulse" />
+        <div className="h-10 w-11/12 bg-ink/15 motion-safe:animate-pulse sm:w-4/5" />
+        <div className="h-10 w-2/3 bg-ink/15 motion-safe:animate-pulse sm:w-1/2" />
+        <SkeletonLines count={2} className="max-w-md pt-2" />
+      </div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:gap-10">
+        <LoadingPanel label="Setting the notice in type…" lines={7} />
+        <div className="border-2 border-ink p-5 lg:border-0 lg:p-0">
+          <div className="h-4 w-28 bg-ink/15 motion-safe:animate-pulse" />
+          <SkeletonLines count={5} className="mt-4" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CommentComposer({
+  topicId,
+  onPosted,
+}: {
+  topicId: string;
+  onPosted: (comment: Comment) => void;
+}) {
+  const [body, setBody] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  useUnsavedChangesWarning(body.trim().length > 0);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+    setError(null);
+    setSessionExpired(false);
+
+    const trimmed = body.trim();
+    if (trimmed.length === 0) {
+      setError("Write a comment before posting it.");
+      return;
+    }
+    if (trimmed.length > LIMITS.comment) {
+      setError(
+        `Comments can be up to ${LIMITS.comment.toLocaleString("en-GB")} characters long.`,
+      );
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const comment = await createComment(topicId, { body: trimmed });
+      onPosted(comment);
+      setBody("");
+      setSubmitting(false);
+    } catch (caught) {
+      const apiError = toApiError(caught);
+      setSessionExpired(apiError.status === 401);
+      setError(
+        apiError.status === 401
+          ? "Your session has expired. Sign in again to post your comment."
+          : apiError.message,
+      );
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="mt-4">
+      <label htmlFor="comment-body" className="field-label">
+        Add a comment
+      </label>
+      <textarea
+        id="comment-body"
+        name="comment"
+        rows={4}
+        value={body}
+        onChange={(event) => {
+          setBody(event.target.value);
+          if (error) setError(null);
+        }}
+        maxLength={LIMITS.comment}
+        placeholder="Share a question, a meeting point or a heads-up…"
+        autoComplete="off"
+        disabled={submitting}
+        aria-invalid={error ? true : undefined}
+        aria-describedby="comment-body-hint"
+        className="field-input"
+      />
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p id="comment-body-hint" className="field-hint !mt-0">
+          Be useful and be kind. Line breaks are kept.
+        </p>
+        <span className="text-xs tabular-nums text-faded">
+          {body.length} / {LIMITS.comment}
+        </span>
+      </div>
+      {error ? (
+        <div className="mt-2 space-y-2">
+          <InlineAlert>{error}</InlineAlert>
+          {sessionExpired ? (
+            <Link href={signInPath("/forum")} className="btn btn-outline btn-sm">
+              Sign in again
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      <button
+        type="submit"
+        disabled={submitting}
+        className="btn btn-primary mt-3 w-full sm:w-auto"
+      >
+        {submitting ? "Posting…" : "Post comment"}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Outer reader: reads the route id and mounts a fresh detail view for each
+ * notice so state never leaks between pages.
+ */
+export function TopicView() {
+  const params = useParams<{ id: string }>();
+  const rawId = params?.id;
+  const id = Array.isArray(rawId) ? (rawId[0] ?? "") : (rawId ?? "");
+
+  if (!id) {
+    return (
+      <div className="page-pad">
+        <ErrorPanel
+          title="That notice link doesn’t look right."
+          message="We couldn’t read the notice reference. Head back to the forum and pick a notice from the board."
+        />
+      </div>
+    );
+  }
+
+  return <TopicDetail key={id} id={id} />;
+}
+
+/**
+ * Auth gate for a notice: the API is signed-in only, so while the session is
+ * loading we show the skeleton, and signed-out readers get a sign-in prompt
+ * without any request being made. The detail body is keyed by user so one
+ * reader's state never leaks into another's session.
+ */
+function TopicDetail({ id }: { id: string }) {
+  const { user, loading: authLoading } = useAuth();
+  const currentPath = useCurrentPath(`/forum/${encodeURIComponent(id)}`);
+
+  if (authLoading) {
+    return (
+      <div className="page-pad">
+        <DetailSkeleton />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="page-pad">
+        <div className="mx-auto max-w-2xl space-y-4">
+          <SignInNotice
+            next={currentPath}
+            headingLevel="h1"
+            stamp="Press pass required"
+            title="Sign in to read this notice"
+            message="Event notices on the Chronicle’s forum are for signed-in readers. Sign in and you’ll come straight back to this notice, ready to react and join the comments."
+          />
+          <Link href="/" className="btn btn-outline">
+            Front page
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return <TopicDetailBody key={user.id} id={id} userId={user.id} />;
+}
+
+function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
+  const router = useRouter();
+  const { clearSession } = useAuth();
+
+  const [state, setState] = useState<DetailState>(INITIAL_STATE);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    getTopic(id, controller.signal).then(
+      (response) => {
+        if (!active) return;
+        setState({
+          status: "ready",
+          topic: response.topic,
+          comments: response.comments,
+          error: null,
+          loadedAt: Date.now(),
+          staleError: null,
+          refreshing: false,
+        });
+      },
+      (caught: unknown) => {
+        if (!active || isAbortError(caught)) return;
+        const apiError = toApiError(caught);
+        if (apiError.status === 401) {
+          // Session expired while reading: switch to the sign-in prompt
+          // rather than showing an error panel.
+          clearSession();
+          return;
+        }
+        setState((previous) =>
+          previous.status === "ready" && previous.topic
+            ? { ...previous, refreshing: false, staleError: apiError }
+            : {
+                ...previous,
+                status: "error",
+                error: apiError,
+                refreshing: false,
+              },
+        );
+      },
+    );
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [id, version, clearSession]);
+
+  // The comment count links here with #comments, but the section only exists
+  // once the notice has loaded, so honour the fragment when it appears.
+  useEffect(() => {
+    if (state.status !== "ready") return;
+    if (window.location.hash !== "#comments") return;
+    document.getElementById("comments")?.scrollIntoView();
+  }, [state.status]);
+
+  const handleRetry = () => {
+    setState({ ...INITIAL_STATE, status: "loading" });
+    setVersion((value) => value + 1);
+  };
+
+  const handleRefresh = () => {
+    setState((previous) => ({
+      ...previous,
+      refreshing: true,
+      staleError: null,
+    }));
+    setVersion((value) => value + 1);
+  };
+
+  const handleReactionsChange = useCallback(
+    (reactions: ReactionSummary[]) => {
+      setState((previous) =>
+        previous.topic
+          ? { ...previous, topic: applyReactions(previous.topic, reactions) }
+          : previous,
+      );
+    },
+    [],
+  );
+
+  const handleCommentPosted = useCallback((comment: Comment) => {
+    setState((previous) => {
+      if (!previous.topic) return previous;
+      if (previous.comments.some((item) => item.id === comment.id)) {
+        return previous;
+      }
+      return {
+        ...previous,
+        comments: [...previous.comments, comment],
+        topic: {
+          ...previous.topic,
+          comment_count: previous.topic.comment_count + 1,
+        },
+      };
+    });
+  }, []);
+
+  const handleCommentDeleted = useCallback((commentId: string) => {
+    setState((previous) => {
+      if (!previous.topic) return previous;
+      if (!previous.comments.some((item) => item.id === commentId)) {
+        return previous;
+      }
+      return {
+        ...previous,
+        comments: previous.comments.filter((item) => item.id !== commentId),
+        topic: {
+          ...previous.topic,
+          comment_count: Math.max(0, previous.topic.comment_count - 1),
+        },
+      };
+    });
+  }, []);
+
+  if (state.status === "loading") {
+    return (
+      <div className="page-pad">
+        <DetailSkeleton />
+      </div>
+    );
+  }
+
+  if (state.status === "error" || !state.topic) {
+    const apiError = state.error;
+    const nextPath = `/forum/${encodeURIComponent(id)}`;
+
+    if (apiError?.status === 404) {
+      return (
+        <div className="page-pad">
+          <div className="mx-auto max-w-2xl">
+            <EmptyPanel
+              stamp="Not on file"
+              tilt="left"
+              title="This notice isn’t on the board."
+            >
+              <p>
+                It may have been taken down by its author, or the link may have
+                a typo in it. The rest of the noticeboard is still there.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <Link href="/forum" className="btn btn-primary">
+                  Back to the forum
+                </Link>
+                <Link href="/" className="btn btn-outline">
+                  Front page
+                </Link>
+              </div>
+            </EmptyPanel>
+          </div>
+        </div>
+      );
+    }
+
+    if (apiError?.status === 403) {
+      return (
+        <div className="page-pad">
+          <div className="mx-auto max-w-2xl">
+            <PermissionPanel
+              stamp="Sealed"
+              title="This notice isn’t public."
+            >
+              <p>
+                This notice is restricted to certain readers. If you think you
+                should be able to see it, check that you’re signed in with the
+                right account.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <Link href={signInPath(nextPath)} className="btn btn-primary">
+                  Sign in
+                </Link>
+                <Link href="/forum" className="btn btn-outline">
+                  Back to the forum
+                </Link>
+              </div>
+            </PermissionPanel>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="page-pad">
+        <div className="mx-auto max-w-2xl space-y-4">
+          <ErrorPanel
+            title="We couldn’t fetch this notice."
+            message={
+              apiError?.message ??
+              "Something went wrong while loading the notice. Try again in a moment."
+            }
+            code={apiError?.code}
+            onRetry={handleRetry}
+          />
+          <Link href="/forum" className="btn btn-outline">
+            Back to the forum
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const { topic, comments } = state;
+  const isOwnTopic = userId !== null && userId === topic.author.id;
+  const commentCount = Math.max(topic.comment_count, comments.length);
+  const lat = topic.location.lat;
+  const lng = topic.location.lng;
+  const osmUrl = `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lng.toFixed(6)}#map=17/${lat.toFixed(6)}/${lng.toFixed(6)}`;
+
+  return (
+    <div className="page-pad">
+      <article aria-labelledby="topic-headline">
+        <Link
+          href="/forum"
+          className="link-underline inline-flex min-h-11 items-center text-sm font-bold"
+        >
+          <span aria-hidden="true" className="mr-1.5">
+            ←
+          </span>
+          All notices
+        </Link>
+
+        <header className="mt-2 border-b-2 border-ink pb-6">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
+              {topic.society}
+            </p>
+            <span aria-hidden="true" className="text-faded">
+              /
+            </span>
+            <time
+              dateTime={topic.created_at}
+              className="font-body text-xs font-bold uppercase tracking-[0.12em] text-faded"
+            >
+              {formatDateTime(topic.created_at)}
+            </time>
+          </div>
+
+          <h1
+            id="topic-headline"
+            className="mt-2 break-words font-headline text-[2.15rem] font-black leading-[0.98] tracking-[-0.015em] text-balance sm:text-5xl lg:text-[3.4rem]"
+          >
+            {topic.event_name}
+          </h1>
+
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <Avatar
+              src={topic.author.avatar_url}
+              name={topic.author.display_name}
+              size="md"
+            />
+            <span>
+              By{" "}
+              <strong className="font-bold">{topic.author.display_name}</strong>
+            </span>
+            {topic.author.is_verified ? <VerifiedSeal /> : null}
+          </div>
+        </header>
+
+        <div className="pt-5">
+          {state.staleError ? (
+            <div className="mb-6">
+              <StaleNotice
+                loadedAt={state.loadedAt}
+                onRetry={handleRefresh}
+                refreshing={state.refreshing}
+                message="Couldn’t refresh this notice."
+              />
+            </div>
+          ) : null}
+
+          <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:gap-10">
+            <div className="min-w-0">
+              <div className="whitespace-pre-line break-words text-[1.08rem] leading-[1.75] text-ink/95">
+                {topic.description}
+              </div>
+
+              <section
+                aria-labelledby="reactions-heading"
+                className="mt-8 border-t-2 border-ink pt-5"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h2
+                    id="reactions-heading"
+                    className="font-headline text-2xl font-extrabold leading-tight"
+                  >
+                    Reactions
+                  </h2>
+                  <p className="text-sm text-faded">
+                    {pluralize(topic.reaction_count, "reaction")} so far
+                  </p>
+                </div>
+                <div className="mt-4">
+                  <ReactionBar
+                    variant="full"
+                    topicId={topic.id}
+                    reactions={topic.reactions}
+                    myReactions={topic.my_reactions}
+                    signedIn
+                    authLoading={false}
+                    nextPath={`/forum/${topic.id}`}
+                    onChange={handleReactionsChange}
+                  />
+                </div>
+              </section>
+
+              {isOwnTopic ? (
+                <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ink/40 pt-4">
+                  <p className="text-sm text-faded">
+                    You filed this notice.
+                  </p>
+                  <DeleteControl
+                    label="Delete this notice"
+                    confirmLabel="Confirm delete"
+                    cancelLabel="Keep notice"
+                    question="Remove this notice for everyone?"
+                    busyLabel="Deleting…"
+                    onDelete={async () => {
+                      await deleteTopic(topic.id);
+                      router.push("/forum");
+                    }}
+                  />
+                </div>
+              ) : null}
+
+              <section
+                id="comments"
+                aria-labelledby="comments-heading"
+                className="mt-8 scroll-mt-6 border-t-2 border-ink pt-5"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h2
+                    id="comments-heading"
+                    className="font-headline text-2xl font-extrabold leading-tight"
+                  >
+                    Comments
+                  </h2>
+                  <p className="text-sm text-faded">
+                    {pluralize(commentCount, "comment")}
+                  </p>
+                </div>
+
+                <CommentComposer
+                  topicId={topic.id}
+                  onPosted={handleCommentPosted}
+                />
+
+                {comments.length === 0 ? (
+                  <p className="mt-5 border-t border-ink/30 pt-4 text-sm italic text-faded">
+                    No comments yet. Be the first to add a note.
+                  </p>
+                ) : (
+                  <ol className="mt-5 divide-y divide-ink/30 border-t border-ink/30">
+                    {comments.map((comment) => {
+                      const ownComment =
+                        userId !== null && userId === comment.author.id;
+                      return (
+                        <li key={comment.id} className="py-4">
+                          <article aria-label={`Comment by ${comment.author.display_name}`}>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+                              <Avatar
+                                src={comment.author.avatar_url}
+                                name={comment.author.display_name}
+                                size="sm"
+                              />
+                              <span className="font-bold">
+                                {comment.author.display_name}
+                              </span>
+                              {comment.author.is_verified ? (
+                                <VerifiedSeal />
+                              ) : null}
+                              <time
+                                dateTime={comment.created_at}
+                                className="text-faded"
+                              >
+                                {formatDateTime(comment.created_at)}
+                              </time>
+                              {ownComment ? (
+                                <DeleteControl
+                                  className="ml-auto"
+                                  label="Delete"
+                                  confirmLabel="Confirm"
+                                  cancelLabel="Keep"
+                                  question="Delete this comment?"
+                                  busyLabel="Deleting…"
+                                  onDelete={async () => {
+                                    await deleteComment(comment.id);
+                                    handleCommentDeleted(comment.id);
+                                  }}
+                                />
+                              ) : null}
+                            </div>
+                            <p className="mt-2 whitespace-pre-line break-words leading-relaxed text-ink/95">
+                              {comment.body}
+                            </p>
+                          </article>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
+              </section>
+            </div>
+
+            <aside
+              aria-labelledby="particulars-heading"
+              className="min-w-0 lg:border-l lg:border-ink/30 lg:pl-7"
+            >
+              <div className="border-2 border-ink p-4 sm:p-5 lg:border-0 lg:p-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/40 pb-3">
+                  <h2
+                    id="particulars-heading"
+                    className="font-headline text-xl font-extrabold leading-tight"
+                  >
+                    The particulars
+                  </h2>
+                  <Stamp tone="ink" size="sm">
+                    Filed
+                  </Stamp>
+                </div>
+
+                <dl className="mt-4 space-y-4">
+                  <div>
+                    <dt className="fact-label">Host</dt>
+                    <dd className="mt-0.5 break-words leading-snug">
+                      {topic.host}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="fact-label">Society</dt>
+                    <dd className="mt-0.5 break-words leading-snug">
+                      {topic.society}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="fact-label">Venue</dt>
+                    <dd className="mt-0.5 break-words leading-snug">
+                      {topic.location.name}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="fact-label">Pin</dt>
+                    <dd className="mt-0.5 tabular-nums leading-snug">
+                      {formatCoordinates(lat, lng)}
+                    </dd>
+                    <a
+                      href={osmUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="link-underline mt-1 inline-flex min-h-11 items-center text-sm font-bold"
+                    >
+                      View pin on OpenStreetMap
+                      <span aria-hidden="true" className="ml-1">
+                        ↗
+                      </span>
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  </div>
+                  <div>
+                    <dt className="fact-label">Filed</dt>
+                    <dd className="mt-0.5 leading-snug">
+                      <time dateTime={topic.created_at}>
+                        {formatDateTime(topic.created_at)}
+                      </time>
+                    </dd>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 border-t border-ink/40 pt-3">
+                    <div>
+                      <dt className="fact-label">Reactions</dt>
+                      <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
+                        {topic.reaction_count}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="fact-label">Comments</dt>
+                      <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
+                        {commentCount}
+                      </dd>
+                    </div>
+                  </div>
+                </dl>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </article>
+    </div>
+  );
+}
