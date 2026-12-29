@@ -5,6 +5,7 @@ from flask_cors import CORS
 
 from .blueprints.forum import bp as forum_bp
 from .blueprints.health import bp as health_bp
+from .blueprints.location import bp as location_bp
 from .blueprints.me import bp as me_bp
 from .config import load_config, normalize_web_origin
 from .errors import register_error_handlers
@@ -43,6 +44,7 @@ def create_app(test_config=None):
     register_error_handlers(app)
 
     app.register_blueprint(health_bp)
+    app.register_blueprint(location_bp)
     app.register_blueprint(me_bp)
     app.register_blueprint(forum_bp)
 
