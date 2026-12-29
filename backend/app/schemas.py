@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from flask import request
 from pydantic import (
     BaseModel,
+    StrictBool,
     ConfigDict,
     Field,
     ValidationError,
@@ -223,4 +224,4 @@ class LocationHeartbeat(StrictModel):
 
 
 class LocationPreferenceUpdate(StrictModel):
-    heatmap_opt_in: bool
+    heatmap_opt_in: StrictBool
