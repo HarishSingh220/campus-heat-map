@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { useLocationTracking } from "@/hooks/useLocationTracking";
@@ -14,6 +15,10 @@ function formatTime(value: string | null): string {
 export default function LocationDebugPage() {
   const { user, loading } = useAuth();
   const tracking = useLocationTracking();
+
+  useEffect(() => {
+    if (!user && tracking.session) void tracking.stop();
+  }, [user, tracking.session, tracking.stop]);
 
   if (loading) {
     return <main className={PAGE_PAD}><p className="text-sm text-faded">Checking your CampusOS session…</p></main>;

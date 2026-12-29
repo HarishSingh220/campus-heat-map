@@ -125,6 +125,11 @@ Errors use `{"error": {"code": "...", "message": "..."}}`.
 | POST | `/api/forum/topics/<id>/comments` | comment on a topic |
 | DELETE | `/api/forum/comments/<id>` | delete own comment |
 | PUT, DELETE | `/api/forum/topics/<id>/reactions/<emoji>` | add / remove emoji reaction |
+| GET | `/api/location/me` | own location session and preference status |
+| POST | `/api/location/sessions` | start a time-limited location session |
+| PUT | `/api/location/heartbeat` | upload the latest browser position |
+| DELETE | `/api/location/sessions/<id>` | stop a location session and clear its current position |
+| PUT | `/api/location/preferences` | update anonymous heatmap participation preference |
 
 Allowed reactions: 👍 ❤️ 😂 🎉 🔥 👀 😮 😢.
 

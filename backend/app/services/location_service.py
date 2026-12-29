@@ -48,6 +48,8 @@ def create_session(client, user_id: str, duration_minutes: int) -> dict:
         {"stopped_at": iso_utc(now)},
         params={"user_id": "eq." + user_id, "stopped_at": "is.null"},
     )
+    # A location from a previous session must not be carried into the next one.
+    client.delete("/live_locations", params={"user_id": "eq." + user_id})
     expires_at = now + timedelta(minutes=duration_minutes)
     created = client.post(
         "/location_sharing_sessions",

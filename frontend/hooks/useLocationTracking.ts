@@ -30,8 +30,6 @@ interface UseLocationTrackingResult {
   stop: () => Promise<void>;
 }
 
-const HEARTBEAT_INTERVAL_MS = 15_000;
-
 export function useLocationTracking(): UseLocationTrackingResult {
   const [status, setStatus] = useState<TrackingStatus>("idle");
   const [uploadStatus, setUploadStatus] = useState<UploadStatus>("idle");
@@ -45,8 +43,8 @@ export function useLocationTracking(): UseLocationTrackingResult {
   const sessionRef = useRef<LocationSession | null>(null);
   const latestLocationRef = useRef<BrowserLocation | null>(null);
   const watchIdRef = useRef<number | null>(null);
-  const intervalIdRef = useRef<number | null>(null);
   const uploadInFlightRef = useRef(false);
+  const sessionTimeoutIdRef = useRef<number | null>(null);
   const lastAttemptAtRef = useRef(0);
 
   const uploadLatest = useCallback(async (location: BrowserLocation) => {
@@ -96,9 +94,9 @@ export function useLocationTracking(): UseLocationTrackingResult {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
     }
-    if (intervalIdRef.current !== null) {
-      window.clearInterval(intervalIdRef.current);
-      intervalIdRef.current = null;
+    if (sessionTimeoutIdRef.current !== null) {
+      window.clearTimeout(sessionTimeoutIdRef.current);
+      sessionTimeoutIdRef.current = null;
     }
   }, []);
 
@@ -154,16 +152,19 @@ export function useLocationTracking(): UseLocationTrackingResult {
     try {
       const nextSession = await startLocationSession(durationMinutes);
       sessionRef.current = nextSession;
+      latestLocationRef.current = null;
+      setLatestLocation(null);
+      lastAttemptAtRef.current = 0;
       setSession(nextSession);
       watchIdRef.current = navigator.geolocation.watchPosition(
         onPosition,
         onPositionError,
         { enableHighAccuracy: true, maximumAge: 5_000, timeout: 15_000 },
       );
-      intervalIdRef.current = window.setInterval(() => {
-        const latest = latestLocationRef.current;
-        if (latest) void uploadLatest(latest);
-      }, HEARTBEAT_INTERVAL_MS);
+      const remainingMs = Math.max(0, Date.parse(nextSession.expires_at) - Date.now());
+      sessionTimeoutIdRef.current = window.setTimeout(() => {
+        void stop();
+      }, remainingMs);
       setStatus("active");
     } catch (caught) {
       sessionRef.current = null;
@@ -172,7 +173,7 @@ export function useLocationTracking(): UseLocationTrackingResult {
       setStatus("error");
       setError(caught instanceof Error ? caught.message : "Could not start location sharing.");
     }
-  }, [clearBrowserTracking, onPosition, onPositionError, uploadLatest]);
+  }, [clearBrowserTracking, onPosition, onPositionError, stop]);
 
   useEffect(() => {
     return () => {

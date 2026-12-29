@@ -148,4 +148,121 @@ create policy live_locations_delete_own
   on public.live_locations for delete to authenticated
   using (user_id = (select auth.uid()));
 
+
+
+-- Enforce session immutability even for direct Data API clients. A stopped
+-- session can never be reactivated by setting stopped_at back to NULL.
+create or replace function public.guard_location_session_write()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if tg_op = 'INSERT' then
+    if new.stopped_at is not null then
+      raise exception 'A location session must start active';
+    end if;
+    if new.expires_at <= now()
+       or new.expires_at > now() + interval '2 hours' then
+      raise exception 'Location session expiry is outside the allowed window';
+    end if;
+    new.started_at := now();
+    new.created_at := now();
+    new.last_heartbeat_at := null;
+    return new;
+  end if;
+
+  if new.id is distinct from old.id
+     or new.user_id is distinct from old.user_id
+     or new.started_at is distinct from old.started_at
+     or new.expires_at is distinct from old.expires_at then
+    raise exception 'Location session identity and expiry are immutable';
+  end if;
+
+  if old.stopped_at is not null and new.stopped_at is null then
+    raise exception 'A stopped location session cannot be reactivated';
+  end if;
+
+  if new.last_heartbeat_at is not null
+     and new.last_heartbeat_at > now() + interval '60 seconds' then
+    raise exception 'Invalid location heartbeat timestamp';
+  end if;
+
+  return new;
+end;
+$;
+
+revoke all on function public.guard_location_session_write()
+  from public, anon, authenticated;
+
+drop trigger if exists guard_location_session_write
+  on public.location_sharing_sessions;
+create trigger guard_location_session_write
+  before insert or update on public.location_sharing_sessions
+  for each row execute function public.guard_location_session_write();
+
+-- Enforce location validity and short TTL at the database boundary as well
+-- as in Flask. Authenticated users can reach PostgREST directly, so RLS alone
+-- must not be the only validation layer for heartbeat fields.
+create or replace function public.guard_live_location_write()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+declare
+  v_session_expiry timestamptz;
+  v_longitude double precision;
+  v_latitude double precision;
+begin
+  if new.user_id is distinct from (select auth.uid()) then
+    raise exception 'Location owner must match the authenticated user';
+  end if;
+
+  select s.expires_at
+    into v_session_expiry
+  from public.location_sharing_sessions s
+  where s.id = new.session_id
+    and s.user_id = (select auth.uid())
+    and s.stopped_at is null
+    and s.expires_at > now();
+
+  if not found then
+    raise exception 'Location session is inactive or expired';
+  end if;
+
+  v_longitude := extensions.st_x(new.location::extensions.geometry);
+  v_latitude := extensions.st_y(new.location::extensions.geometry);
+
+  if v_longitude < -180 or v_longitude > 180
+     or v_latitude < -90 or v_latitude > 90 then
+    raise exception 'Location coordinates are outside valid ranges';
+  end if;
+
+  if new.accuracy_m < 0 or new.accuracy_m > 10000 then
+    raise exception 'Location accuracy is outside valid ranges';
+  end if;
+
+  if new.captured_at > now() + interval '60 seconds'
+     or new.captured_at < now() - interval '3 minutes' then
+    raise exception 'Location timestamp is stale or in the future';
+  end if;
+
+  if tg_op = 'UPDATE' and new.captured_at <= old.captured_at then
+    raise exception 'An older location cannot replace a newer location';
+  end if;
+
+  new.received_at := now();
+  new.expires_at := least(v_session_expiry, now() + interval '90 seconds');
+  return new;
+end;
+$;
+
+revoke all on function public.guard_live_location_write()
+  from public, anon, authenticated;
+
+drop trigger if exists guard_live_location_write on public.live_locations;
+create trigger guard_live_location_write
+  before insert or update on public.live_locations
+  for each row execute function public.guard_live_location_write();
+
 notify pgrst, 'reload schema';
