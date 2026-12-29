@@ -29,10 +29,10 @@ export function HomeAuthActions({
     }
     return (
       <Link
-        href={user ? "/me" : "/sign-up"}
+        href={user ? "/profile" : "/sign-up"}
         className={buttonClass("outline")}
       >
-        {user ? "Open your desk" : "Create an account"}
+        {user ? "Open your profile" : "Create an account"}
       </Link>
     );
   }
@@ -49,7 +49,7 @@ export function HomeAuthActions({
           </p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <Link
-              href="/me"
+              href="/profile"
               className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center text-sm font-bold`}
             >
               Go to your desk

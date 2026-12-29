@@ -548,7 +548,7 @@ function NewTopicBody({ userId }: { userId: string }) {
               Sign in again
             </Link>
           ) : null}
-          <Link href="/me" className={buttonClass("outline")}>
+          <Link href="/profile" className={buttonClass("outline")}>
             Open your desk
           </Link>
         </div>
@@ -581,7 +581,7 @@ function NewTopicBody({ userId }: { userId: string }) {
           automatically.
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
-          <Link href="/me" className={buttonClass("primary")}>
+          <Link href="/profile" className={buttonClass("primary")}>
             View your account status
           </Link>
           <Link href="/forum" className={buttonClass("outline")}>

@@ -15,14 +15,12 @@
 export const SKIP_LINK =
   "absolute top-2 left-2 z-[100] -translate-y-[200%] border-2 border-newsprint bg-ink px-4 py-[0.65rem] font-bold text-newsprint no-underline focus:translate-y-0";
 
-// Wooden desk frame: padding grows 8px -> 16px (sm) -> 30px/28px (desk).
-export const DESK_FRAME =
-  "flex w-full flex-1 px-2 py-2 sm:px-4 sm:py-4 desk:px-7 desk:py-[1.9rem]";
+// Outer frame: full-bleed with no side or top/bottom margins.
+export const DESK_FRAME = "flex w-full flex-1";
 
-// Newsprint sheet: centred flex column that fills the viewport minus desk
-// padding, with an ink outline and hard drop shadow once the desk is wide.
+// Newsprint sheet: full-width flex column filling the viewport edge to edge.
 export const SHEET =
-  "mx-auto flex min-h-[calc(100dvh-1rem)] w-full max-w-[78rem] min-w-0 flex-1 flex-col bg-newsprint text-ink sm:min-h-[calc(100dvh-2rem)] desk:min-h-[calc(100dvh-3.8rem)] desk:shadow-desk desk:outline-1 desk:outline-ink";
+  "flex min-h-dvh w-full min-w-0 flex-1 flex-col bg-newsprint text-ink";
 
 // Flex column between the sheet's header and footer.
 export const SHEET_CONTENT = "flex min-w-0 flex-1 flex-col";

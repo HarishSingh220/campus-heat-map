@@ -22,7 +22,7 @@ const longEditionFormatter = new Intl.DateTimeFormat("en-GB", {
   weekday: "long",
   day: "numeric",
   month: "long",
-  year: "numeric",
+  // year: "numeric", 
 });
 
 const shortEditionFormatter = new Intl.DateTimeFormat("en-GB", {

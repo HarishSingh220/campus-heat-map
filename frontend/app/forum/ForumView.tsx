@@ -222,7 +222,7 @@ function PostEventGate({ userId }: { userId: string }) {
               Sign in again
             </Link>
           ) : (
-            <Link href="/me" className={buttonClass("outline", { size: "sm" })}>
+            <Link href="/profile" className={buttonClass("outline", { size: "sm" })}>
               Open your desk
             </Link>
           )}
@@ -249,7 +249,7 @@ function PostEventGate({ userId }: { userId: string }) {
           union desk marks it verified, the post button will appear here.
         </p>
         <Link
-          href="/me"
+          href="/profile"
           className={`${LINK_UNDERLINE} mt-2 inline-flex min-h-11 items-center text-sm font-bold`}
         >
           View your account status

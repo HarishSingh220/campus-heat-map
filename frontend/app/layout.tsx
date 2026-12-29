@@ -10,6 +10,7 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { SheetMotion } from "@/components/SheetMotion";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import { DESK_FRAME, SHEET, SKIP_LINK } from "@/lib/styles";
 import "./globals.css";
 
@@ -45,7 +46,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#3A2B20",
+  themeColor: "#E8DFC8",
   colorScheme: "light",
 };
 
@@ -56,17 +57,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${mastheadFont.variable} ${headlineFont.variable} ${bodyFont.variable}`}
     >
       <body>
-        <a href="#main" className={SKIP_LINK}>
-          Skip to content
-        </a>
         <AuthProvider>
-          <div className={DESK_FRAME}>
-            <div className={SHEET}>
-              <SiteHeader />
-              <SheetMotion>{children}</SheetMotion>
-              <SiteFooter />
+          <SmoothScrollProvider>
+            <a href="#main" className={SKIP_LINK}>
+              Skip to main content
+            </a>
+            <div className={DESK_FRAME}>
+              <div className={`${SHEET} paper-grain`}>
+                <SiteHeader />
+                <SheetMotion>{children}</SheetMotion>
+                <SiteFooter />
+              </div>
             </div>
-          </div>
+          </SmoothScrollProvider>
         </AuthProvider>
       </body>
     </html>

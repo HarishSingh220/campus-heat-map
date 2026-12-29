@@ -21,10 +21,10 @@ export function SiteFooter() {
             Forum
           </Link>
           <Link
-            href="/me"
+            href="/profile"
             className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center`}
           >
-            Your desk
+            Profile
           </Link>
         </div>
       </div>
