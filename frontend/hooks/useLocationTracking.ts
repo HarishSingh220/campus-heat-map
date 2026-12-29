@@ -43,6 +43,7 @@ export function useLocationTracking(): UseLocationTrackingResult {
   const sessionRef = useRef<LocationSession | null>(null);
   const latestLocationRef = useRef<BrowserLocation | null>(null);
   const watchIdRef = useRef<number | null>(null);
+  const refreshIntervalIdRef = useRef<number | null>(null);
   const uploadInFlightRef = useRef(false);
   const sessionTimeoutIdRef = useRef<number | null>(null);
   const lastAttemptAtRef = useRef(0);
@@ -86,6 +87,8 @@ export function useLocationTracking(): UseLocationTrackingResult {
     };
     latestLocationRef.current = next;
     setLatestLocation(next);
+    setError(null);
+    if (sessionRef.current) setStatus("active");
     void uploadLatest(next);
   }, [uploadLatest]);
 
@@ -93,6 +96,10 @@ export function useLocationTracking(): UseLocationTrackingResult {
     if (watchIdRef.current !== null && typeof navigator !== "undefined") {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
+    }
+    if (refreshIntervalIdRef.current !== null) {
+      window.clearInterval(refreshIntervalIdRef.current);
+      refreshIntervalIdRef.current = null;
     }
     if (sessionTimeoutIdRef.current !== null) {
       window.clearTimeout(sessionTimeoutIdRef.current);
@@ -130,6 +137,14 @@ export function useLocationTracking(): UseLocationTrackingResult {
       3: "The browser timed out while obtaining your location. Try again.",
     };
     setError(messages[geoError.code] ?? "The browser could not obtain your location.");
+
+    // A denied permission is terminal. Temporary unavailability/timeouts are
+    // recoverable: keep the session alive and let the periodic refresh retry.
+    if (geoError.code !== 1) {
+      if (sessionRef.current) setStatus("active");
+      return;
+    }
+
     setStatus("error");
     clearBrowserTracking();
     const activeSession = sessionRef.current;
@@ -156,20 +171,42 @@ export function useLocationTracking(): UseLocationTrackingResult {
       setLatestLocation(null);
       lastAttemptAtRef.current = 0;
       setSession(nextSession);
+      const locationOptions: PositionOptions = {
+        enableHighAccuracy: true,
+        maximumAge: 5_000,
+        timeout: 15_000,
+      };
       watchIdRef.current = navigator.geolocation.watchPosition(
         onPosition,
         onPositionError,
-        { enableHighAccuracy: true, maximumAge: 5_000, timeout: 15_000 },
+        locationOptions,
       );
+
+      // watchPosition is event-driven and may not emit while a student is
+      // stationary. Request a fresh fix periodically to maintain the TTL.
+      refreshIntervalIdRef.current = window.setInterval(() => {
+        if (sessionRef.current) {
+          navigator.geolocation.getCurrentPosition(
+            onPosition,
+            onPositionError,
+            locationOptions,
+          );
+        }
+      }, 25_000);
+
       const remainingMs = Math.max(0, Date.parse(nextSession.expires_at) - Date.now());
       sessionTimeoutIdRef.current = window.setTimeout(() => {
         void stop();
       }, remainingMs);
       setStatus("active");
     } catch (caught) {
+      const createdSession = sessionRef.current;
       sessionRef.current = null;
       setSession(null);
       clearBrowserTracking();
+      if (createdSession) {
+        void stopLocationSession(createdSession.id).catch(() => undefined);
+      }
       setStatus("error");
       setError(caught instanceof Error ? caught.message : "Could not start location sharing.");
     }

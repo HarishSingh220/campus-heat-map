@@ -133,6 +133,20 @@ Errors use `{"error": {"code": "...", "message": "..."}}`.
 
 Allowed reactions: 👍 ❤️ 😂 🎉 🔥 👀 😮 😢.
 
+## Core 1 location tracking
+
+Location tracking is opt-in and time-limited. The browser uses Geolocation API watch/refresh calls and sends authenticated heartbeats to Flask. The API stores one latest position per owner in PostGIS; it does not keep a permanent trail. Precise location is currently owner-only. The migration is in supabase/migrations/20261230000001_location_tracking.sql.
+
+See docs/LOCATION_TRACKING.md and docs/LOCATION_TRACKING_TEST_PLAN.md for API and browser test instructions.
+
+## Testing
+
+Backend tests: cd backend && python -m pytest -q.
+
+Database tests: supabase start followed by supabase test db from the repository root. The pgTAP tests are in supabase/tests/ and run inside rollback transactions.
+
+Frontend CI checks run ESLint and a production build. Browser-specific geolocation behavior is covered by the manual matrix in docs/LOCATION_TRACKING_TEST_PLAN.md.
+
 ## Auth model
 
 Supabase Auth (email + password, Google OAuth and GitHub OAuth). Flask verifies the

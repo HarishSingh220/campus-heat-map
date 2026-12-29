@@ -156,7 +156,7 @@ create or replace function public.guard_location_session_write()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $session_guard$
 begin
   if tg_op = 'INSERT' then
     if new.stopped_at is not null then
@@ -190,7 +190,7 @@ begin
 
   return new;
 end;
-$;
+$session_guard$;
 
 revoke all on function public.guard_location_session_write()
   from public, anon, authenticated;
@@ -208,7 +208,7 @@ create or replace function public.guard_live_location_write()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $location_guard$
 declare
   v_session_expiry timestamptz;
   v_longitude double precision;
@@ -255,7 +255,7 @@ begin
   new.expires_at := least(v_session_expiry, now() + interval '90 seconds');
   return new;
 end;
-$;
+$location_guard$;
 
 revoke all on function public.guard_live_location_write()
   from public, anon, authenticated;
