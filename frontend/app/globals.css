@@ -1,0 +1,282 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   The Campus Chronicle — theme tokens
+   Newsprint palette, newspaper type and shared shadows/animations exposed as
+   Tailwind utilities (bg-newsprint, text-stamp, shadow-primary, animate-sheet-in,
+   breakpoint `desk:` = 900px, ...). Component styling lives in utilities in
+   the TSX (see lib/styles.ts for repeated recipes).
+   ========================================================================== */
+
+:root {
+  --newsprint: #e8dfc8;
+  --newsprint-dim: #d9cfb6;
+  --ink: #1d1a15;
+  --faded: #4f483c;
+  --stamp: #8f2418;
+  --desk: #3a2b20;
+}
+
+@theme inline {
+  /* Palette */
+  --color-newsprint: var(--newsprint);
+  --color-newsprint-dim: var(--newsprint-dim);
+  --color-ink: var(--ink);
+  --color-faded: var(--faded);
+  --color-stamp: var(--stamp);
+  --color-desk: var(--desk);
+
+  /* Typography (next/font variables are set on <html> by app/layout.tsx) */
+  --font-masthead: var(--font-chronicle-masthead), "UnifrakturMaguntia",
+    "Old English Text MT", serif;
+  --font-headline: var(--font-chronicle-headline), "Playfair Display", Georgia,
+    "Times New Roman", serif;
+  --font-body: var(--font-chronicle-body), "Old Standard TT", Georgia,
+    "Times New Roman", serif;
+
+  /* Breakpoints: sm = 640px, desk = 900px, lg = 1024px.
+     Use rem so `desk:` sorts between `sm:` and `lg:` (Tailwind orders
+     responsive variants by length unit first, so a px value would be
+     emitted before sm and lose the cascade at >= 640px). */
+  --breakpoint-desk: 56.25rem;
+
+  /* Hard offset shadows and rubber-stamp inset borders */
+  --shadow-primary: 3px 3px 0 var(--ink);
+  --shadow-primary-active: 1px 1px 0 var(--ink);
+  --shadow-chip: 2px 2px 0 var(--ink);
+  --shadow-desk: 10px 10px 0 rgb(0 0 0 / 0.35);
+  --shadow-stamp: inset 0 0 0 1.5px var(--newsprint),
+    inset 0 0 0 2.5px currentColor;
+  --shadow-stamp-sm: inset 0 0 0 1px var(--newsprint),
+    inset 0 0 0 2px currentColor;
+
+  /* The page spins in like a newspaper sheet when a route opens */
+  --animate-sheet-in: sheet-spin-in 520ms cubic-bezier(0.22, 0.8, 0.2, 1);
+
+  /* Subtle letterpress entrance animations for the front page */
+  --animate-rule-draw: rule-draw 820ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-ink-rise: ink-rise 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-print-settle: print-settle 950ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-stamp-press: stamp-press 480ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+
+  @keyframes sheet-spin-in {
+    0% {
+      opacity: 0;
+      transform: translateY(-10px) rotate(-1.1deg) scale(0.986);
+    }
+    60% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) rotate(0deg) scale(1);
+    }
+  }
+
+  @keyframes rule-draw {
+    0% {
+      transform: scaleX(0);
+      opacity: 0.4;
+    }
+    100% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+  }
+
+  @keyframes ink-rise {
+    0% {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes print-settle {
+    0% {
+      opacity: 0;
+      transform: scale(1.03);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes stamp-press {
+    0% {
+      opacity: 0;
+      transform: scale(1.18) rotate(-4deg);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) rotate(-2deg);
+    }
+  }
+}
+
+/* ==========================================================================
+   Base — document defaults only; everything component-specific is a utility
+   ========================================================================== */
+
+@layer base {
+  html {
+    min-height: 100%;
+    background-color: var(--newsprint);
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--newsprint);
+    color: var(--ink);
+    font-family: var(--font-chronicle-body), "Old Standard TT", Georgia,
+      "Times New Roman", serif;
+    font-size: 1rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: rgba(143, 36, 24, 0.18);
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-chronicle-headline), "Playfair Display", Georgia,
+      "Times New Roman", serif;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    touch-action: manipulation;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  ::selection {
+    background-color: var(--stamp);
+    color: var(--newsprint);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--stamp);
+    outline-offset: 3px;
+  }
+}
+
+/* ==========================================================================
+   Editorial surface & link-sweep helpers
+   ========================================================================== */
+
+@layer components {
+  /* Subtle grain overlay on newsprint surfaces (CSS-only, zero images) */
+  .paper-grain {
+    background-image: radial-gradient(rgba(29, 26, 21, 0.045) 1px, transparent 0);
+    background-size: 4px 4px;
+  }
+
+  /* Hairline link sweep mimicking ink drawn along a rule */
+  .ink-underline-sweep {
+    position: relative;
+  }
+
+  .ink-underline-sweep::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -2px;
+    height: 2px;
+    background-color: var(--stamp);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ink-underline-sweep:hover::after,
+  .ink-underline-sweep:focus-visible::after,
+  .ink-underline-sweep[aria-current="page"]::after {
+    transform: scaleX(1);
+  }
+}
+
+/* ==========================================================================
+   MapLibre GL overrides — intentionally plain (unlayered) CSS
+   MapLibre renders its zoom/attribution controls outside React and ships its
+   own unlayered stylesheet, so these descendant rules must stay in CSS and
+   unlayered (rules inside @layer lose to MapLibre's stylesheet). `map-frame`
+   is kept only as a hook class on the map wrapper; its layout is Tailwind
+   utilities (see MAP_FRAME in lib/styles.ts).
+   ========================================================================== */
+
+/* `:not(:empty)` matches MapLibre's own `.maplibregl-ctrl-group:not(:empty)`
+   shadow selector (same specificity) so this rule wins on source order now
+   that it is unlayered. */
+.map-frame .maplibregl-ctrl-group,
+.map-frame .maplibregl-ctrl-group:not(:empty) {
+  border-radius: 0;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+.map-frame .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+}
+
+.map-frame .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--ink);
+}
+
+.map-frame .maplibregl-ctrl-attrib {
+  background-color: rgba(232, 223, 200, 0.92);
+  color: var(--ink);
+  font-family: var(--font-chronicle-body), "Old Standard TT", Georgia, serif;
+  font-size: 11px;
+}
+
+.map-frame .maplibregl-ctrl-attrib a {
+  color: var(--ink);
+}
+
+/* ==========================================================================
+   Reduced motion — global safety net
+   The sheet's own spin-in is also switched off with `motion-reduce:animate-none`
+   on the page element; this rule catches every other animation/transition.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
