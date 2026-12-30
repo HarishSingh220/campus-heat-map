@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NSUT Dwarka — 3D Campus Grid Map</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M16 40l16-22 16 22H36v8H28v-8H16z' fill='%23f7e27d'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/styles.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="map-canvas" aria-label="Interactive 3D grid map of NSUT Dwarka campus"></canvas>
+  <div id="labels-layer" aria-hidden="true"></div>
+  <div id="pins-layer" aria-hidden="false"></div>
+
+  <!-- Minimal floating search & grid toggle (keeps 98% of screen pure map) -->
+  <div id="map-nav" role="search">
+    <div class="nav-row">
+      <input id="search-input" type="search" placeholder="Search square (AE39) or block..." autocomplete="off" spellcheck="false" aria-label="Search campus grid square or block name" />
+      <button id="btn-grid" type="button" class="nav-btn is-on" aria-pressed="true" title="Toggle 18m navigation grid">Grid</button>
+      <button id="btn-labels" type="button" class="nav-btn is-on" aria-pressed="true" title="Toggle block names">Names</button>
+    </div>
+    <div id="search-results" hidden></div>
+  </div>
+
+  <!-- Subtle broken-circle center map crosshair -->
+  <svg id="map-crosshair" viewBox="0 0 64 64" aria-hidden="true">
+    <path d="M22 10 A24 24 0 0 1 42 10" />
+    <path d="M54 22 A24 24 0 0 1 54 42" />
+    <path d="M42 54 A24 24 0 0 1 22 54" />
+    <path d="M10 42 A24 24 0 0 1 10 22" />
+    <line x1="32" y1="6" x2="32" y2="14" />
+    <line x1="32" y1="50" x2="32" y2="58" />
+    <line x1="6" y1="32" x2="14" y2="32" />
+    <line x1="50" y1="32" x2="58" y2="32" />
+  </svg>
+
+  <!-- Selected Square / Block Address Pill -->
+  <div id="address-bar" hidden>
+    <span id="addr-code" class="addr-badge">J14</span>
+    <div class="addr-copy">
+      <div id="addr-title" class="addr-title">Central Fountain Quad</div>
+      <div id="addr-sub" class="addr-sub">Academic Core · 50m × 50m Grid Square</div>
+    </div>
+    <button id="addr-close" type="button" class="addr-close" aria-label="Clear selection">×</button>
+  </div>
+
+  <div id="error-box" hidden>Unable to load 3D map (WebGL or Three.js CDN unavailable).</div>
+  <script>
+    window.__nsutMapReady = false;
+    setTimeout(function () {
+      if (!window.__nsutMapReady) {
+        var el = document.getElementById('error-box');
+        if (el) el.hidden = false;
+      }
+    }, 10000);
+  </script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
