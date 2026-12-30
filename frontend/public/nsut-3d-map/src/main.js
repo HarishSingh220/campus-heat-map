@@ -123,31 +123,31 @@ const ICONS = {
 };
 
 const LANDMARK_PINS = [
-  { id: 'gate1', label: 'Gate 1 — Main Entrance', x: -288, z: 257, y: 12, icon: 'gate', cls: 'pin-dark' },
+  { id: 'gate1', label: 'Main Gate (Gate 1)', x: -288, z: 257, y: 12, icon: 'gate', cls: 'pin-dark' },
   { id: 'gate2', label: 'North Gate (Gate 2)', x: -447, z: -263, y: 10, icon: 'gate', cls: 'pin-dark' },
   { id: 'netaji', label: 'Netaji Subhas Chandra Bose Statue', x: -310, z: 165, y: 14, icon: 'statue', cls: 'pin-gold' },
-  { id: 'admin', label: 'Administrative Block & Clock Tower', x: -109, z: 106, y: 34, icon: 'admin', cls: 'pin-blue' },
-  { id: 'flag', label: 'NSUT Flag & Roundabout', x: -175, z: 126, y: 24, icon: 'flag', cls: 'pin-gold' },
+  { id: 'admin', label: 'Admin Block (Open Entrance & Clock Tower)', x: -109, z: 106, y: 34, icon: 'admin', cls: 'pin-blue' },
+  { id: 'flag', label: 'Flag Roundabout (Nesci Lawns I & II)', x: -175, z: 126, y: 24, icon: 'flag', cls: 'pin-gold' },
   { id: 'fountain', label: 'Central Fountain Quad', x: -23, z: 82, y: 8, icon: 'sport', cls: 'pin-teal' },
-  { id: 'library', label: 'Central Library', x: 96, z: 48, y: 25, icon: 'book', cls: 'pin-teal' },
-  { id: 'block4', label: 'Academic Block 4 (ECE & BT)', x: -55, z: 150, y: 20, icon: 'grad', cls: 'pin-blue' },
-  { id: 'block5', label: 'Academic Block 5 (COE & IT)', x: 42, z: 118, y: 20, icon: 'grad', cls: 'pin-blue' },
-  { id: 'block6', label: 'Academic Block 6 (ICE & MPAE)', x: -38, z: 29, y: 20, icon: 'grad', cls: 'pin-blue' },
-  { id: 'apj', label: 'APJ Abdul Kalam Block', x: -109, z: -132, y: 22, icon: 'grad', cls: 'pin-blue' },
-  { id: 'sac', label: "Students' Centre (SAC) & Amphitheater", x: -124, z: -96, y: 16, icon: 'sac', cls: 'pin-pink' },
-  { id: 'market', label: 'Shopping Complex & Canteen', x: -65, z: -169, y: 12, icon: 'food', cls: 'pin-pink' },
-  { id: 'medical', label: 'Medical Centre', x: 39, z: -98, y: 13, icon: 'med', cls: 'pin-red' },
-  { id: 'bh1', label: 'BH-1 Ramanujan Hostel', x: -345, z: -246, y: 19, icon: 'bed', cls: 'pin-blue' },
-  { id: 'bh2', label: 'BH-2 Bhaskara Hostel', x: -228, z: -202, y: 19, icon: 'bed', cls: 'pin-blue' },
-  { id: 'bh3', label: 'BH-3 Raman Hostel', x: -262, z: -280, y: 19, icon: 'bed', cls: 'pin-blue' },
-  { id: 'bh4', label: 'BH-4 Aryabhata Hostel', x: -305, z: -171, y: 19, icon: 'bed', cls: 'pin-blue' },
-  { id: 'gh1', label: 'GH-1 Saraswati Hostel', x: 142, z: 366, y: 19, icon: 'bed', cls: 'pin-pink' },
-  { id: 'alak', label: 'Alaknanda Hostel', x: 136, z: 307, y: 18, icon: 'bed', cls: 'pin-pink' },
-  { id: 'kaveri', label: 'Kaveri Hostel', x: 24, z: -326, y: 18, icon: 'bed', cls: 'pin-pink' },
-  { id: 'sports', label: 'Sports Complex — Track & Pitch', x: 306, z: 229, y: 10, icon: 'sport', cls: 'pin-green' },
-  { id: 'cricket', label: 'NSIT Cricket Field', x: 308, z: 60, y: 10, icon: 'sport', cls: 'pin-green' },
+  { id: 'library', label: 'Central Library, SAC & Gym', x: 96, z: 48, y: 25, icon: 'book', cls: 'pin-teal' },
+  { id: 'block4', label: 'Block-4 (ECE & BT)', x: -55, z: 150, y: 20, icon: 'grad', cls: 'pin-blue' },
+  { id: 'block5', label: 'Block-5 (COE & IT)', x: 42, z: 118, y: 20, icon: 'grad', cls: 'pin-blue' },
+  { id: 'block6', label: 'Block-6 (ICE & MPAE)', x: -38, z: 29, y: 20, icon: 'grad', cls: 'pin-blue' },
+  { id: 'apj', label: 'APJ Complex', x: -109, z: -132, y: 22, icon: 'grad', cls: 'pin-blue' },
+  { id: 'sac', label: 'Student Center & Amphitheater', x: -124, z: -96, y: 16, icon: 'sac', cls: 'pin-pink' },
+  { id: 'market', label: 'Stationery & Shopping Complex', x: -65, z: -169, y: 12, icon: 'food', cls: 'pin-pink' },
+  { id: 'medical', label: 'Clinic (Medical Centre)', x: 39, z: -98, y: 13, icon: 'med', cls: 'pin-red' },
+  { id: 'bh1', label: 'Ramanujan (BH)', x: -345, z: -246, y: 19, icon: 'bed', cls: 'pin-blue' },
+  { id: 'bh2', label: 'Bhaskar (BH)', x: -228, z: -202, y: 19, icon: 'bed', cls: 'pin-blue' },
+  { id: 'bh3', label: 'Raman (BH)', x: -262, z: -280, y: 19, icon: 'bed', cls: 'pin-blue' },
+  { id: 'bh4', label: 'Aryabhata (BH)', x: -305, z: -171, y: 19, icon: 'bed', cls: 'pin-blue' },
+  { id: 'gh1', label: 'Saraswati Hostel (GH)', x: 142, z: 366, y: 19, icon: 'bed', cls: 'pin-pink' },
+  { id: 'alak', label: 'Alaknanda Hostel (GH)', x: 136, z: 307, y: 18, icon: 'bed', cls: 'pin-pink' },
+  { id: 'kaveri', label: 'Kaveri Hostel (GH)', x: 24, z: -326, y: 18, icon: 'bed', cls: 'pin-pink' },
+  { id: 'sports', label: 'Sports Ground — Track & Pitch', x: 306, z: 229, y: 10, icon: 'sport', cls: 'pin-green' },
+  { id: 'cricket', label: 'Sports Ground — Cricket Field', x: 308, z: 60, y: 10, icon: 'sport', cls: 'pin-green' },
   { id: 'guest', label: 'Guest House', x: -3, z: 296, y: 14, icon: 'admin', cls: 'pin-gold' },
-  { id: 'tnp', label: 'Training & Placement', x: 135, z: 248, y: 18, icon: 'admin', cls: 'pin-blue' }
+  { id: 'tnp', label: 'TNP (Training & Placement)', x: 135, z: 248, y: 18, icon: 'admin', cls: 'pin-blue' }
 ];
 
 function makeShape(outer, holes = []) {
@@ -732,9 +732,32 @@ function initMap() {
     }
   }
 
-  // Focus strictly on campus: keep ONLY internal campus roads/footpaths + Azad Hind Fauj Marg border highway!
-  const highways = EXACT_ROADS.filter((r) => ['primary', 'secondary', 'secondary_link', 'trunk'].includes(r.hw) && r.pts.some(([x, z]) => x > -560 && x < -180 && z > -560 && z < 560));
-  const streets = EXACT_ROADS.filter((r) => r.in === 1 && ['tertiary', 'unclassified', 'residential', 'service', 'living_street'].includes(r.hw));
+  // Exact campus road network: clean Azad Hind Fauj Marg (no stray stubs!) + exact OSM campus roads + missing gate/forecourt links
+  const highways = EXACT_ROADS
+    .filter((r) => r.name === 'Azad Hind Fauj Marg')
+    .map((r) => ({ ...r, pts: r.pts.filter(([, z]) => z >= -540 && z <= 525) }))
+    .filter((r) => r.pts.length >= 2);
+
+  // Clean internal campus service roads (keep vertices inside campus or within 18m of gates) + exact missing connectors
+  const extraCampusStreets = [
+    // Main Gate (Gate 1) driveway connecting Azad Hind Fauj Marg straight into campus ring road
+    { w: 7.4, pts: [[-312, 260], [-288, 256], [-274, 250]] },
+    // North Gate (Gate 2) driveway connecting Azad Hind Fauj Marg straight into hostel spine
+    { w: 6.4, pts: [[-462, -267], [-446, -263], [-428, -258]] },
+    // Flag Roundabout ceremonial drive straight into Admin Block's big open entrance plaza
+    { w: 7.2, pts: [[-162, 122], [-142, 114], [-126, 108]] },
+    // Connecting boulevard from Flag/Admin north along Moksha Ground -> Student Center / APJ / Smart Block
+    { w: 6.0, pts: [[-158, 104], [-172, 62], [-194, 4], [-182, -52], [-152, -74], [-110, -76]] },
+    // Workshop / Clinic / F.Tech / Library north-south avenue
+    { w: 6.0, pts: [[28, -210], [45, -146], [56, -98], [58, -56], [62, 12]] }
+  ];
+
+  const streets = [
+    ...EXACT_ROADS
+      .filter((r) => r.in === 1 && ['tertiary', 'unclassified', 'residential', 'service', 'living_street'].includes(r.hw))
+      .map((r) => ({ ...r, w: r.name && /main/i.test(r.name) ? 7.2 : Math.max(5.2, r.w) })),
+    ...extraCampusStreets
+  ];
   const footpaths = EXACT_ROADS.filter((r) => r.in === 1 && ['footway', 'path', 'steps', 'pedestrian', 'cycleway'].includes(r.hw));
 
   if (streets.length) {
@@ -886,6 +909,8 @@ function initMap() {
 
   for (const b of ENRICHED_BUILDINGS) {
     if (!b.outer || b.outer.length < 3) continue;
+    // Admin Block (w352511730) is built bespoke below with a BIG OPEN ceremonial entrance space — NOT a solid filled box!
+    if (b.id === 'w352511730') continue;
     const isStand = LOW_STAND_IDS.has(b.id);
     const height = isStand ? 4.4 : b.h;
     const pal = pickBuildingColors(b);
@@ -975,65 +1000,109 @@ function initMap() {
 
   // ---- BESPOKE HERO ARCHITECTURAL DETAILS (Admin Block, Library, APJ, SAC, Workshop, Medical, Guest House, Nescafé) ----
 
-  // 1. ADMINISTRATIVE BLOCK (w352511730 at -109, 106.1, h=17.5) — Grand Ceremonial Architecture!
+  // 1. ADMINISTRATIVE BLOCK (w352511730 at -109, 106.1) — BIG OPEN ENTRANCE SPACE + Flanking Wings + Clock Tower!
+  // Real NSUT Admin Block is NOT a solid filled box: it has a wide open sunlit ceremonial entrance court/atrium
+  // facing the Flag Roundabout, framed by north & south curved wings, an open double-height colonnade bridge,
+  // stepped granite entrance plaza, Auditorium vault on the north wing, and the Clock Tower rising behind the court!
   const adminGroup = new THREE.Group();
   adminGroup.position.set(-109, 0, 106.1);
-  adminGroup.rotation.y = 0.28; // aligned with Admin Block's real OSM orientation facing Flag Roundabout
+  adminGroup.rotation.y = 0.28; // matches real OSM orientation facing Flag Roundabout
 
-  const creamMat = new THREE.MeshStandardMaterial({ color: '#e6eff7', roughness: 0.78 });
+  const creamMat = new THREE.MeshStandardMaterial({ color: '#eef3f8', roughness: 0.76 });
+  const plazaStoneMat = new THREE.MeshStandardMaterial({ color: '#d8e1ea', roughness: 0.85 });
+  const adminWallMat = new THREE.MeshStandardMaterial({ map: facadeTexAdmin, roughness: 0.80, metalness: 0.08 });
+  const adminRoofMat = new THREE.MeshStandardMaterial({ map: concreteRoofTex, color: '#7bb7ef', roughness: 0.84 });
   const adminAccentMat = new THREE.MeshStandardMaterial({ color: '#5b9ee0', roughness: 0.78 });
   const adminDarkMat = new THREE.MeshStandardMaterial({ color: '#275587', roughness: 0.75 });
   const goldTrimMat = new THREE.MeshStandardMaterial({ color: '#f7df76', metalness: 0.45, roughness: 0.35 });
+  const glassAtriumMat = new THREE.MeshStandardMaterial({ color: '#1b537a', roughness: 0.22, metalness: 0.45 });
 
-  // Grand West Ceremonial Portico, 6 Colonnade Pillars & Stepped Entrance Stairs
+  // Open Ceremonial Granite Forecourt & Wide Stepped Entrance Plaza (big open space in front & center!)
+  const openForecourt = new THREE.Mesh(new THREE.BoxGeometry(30, 0.55, 36), plazaStoneMat);
+  openForecourt.position.set(-10, 0.30, 0);
+  openForecourt.receiveShadow = true;
+  adminGroup.add(openForecourt);
   for (let st = 0; st < 3; st++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(8.5 - st * 1.4, 0.55, 22 - st * 1.6), creamMat);
-    step.position.set(-19.5 + st * 0.7, 0.3 + st * 0.55, 0);
+    const step = new THREE.Mesh(new THREE.BoxGeometry(6.2 - st * 1.2, 0.48, 22 - st * 1.4), creamMat);
+    step.position.set(-22.5 + st * 0.9, 0.35 + st * 0.48, 0);
     step.receiveShadow = true;
     adminGroup.add(step);
   }
-  const porticoCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.35, 24.5), creamMat);
-  porticoCanopy.position.set(-19.2, 10.6, 0);
+  // Inlaid circular entrance medallion on the open courtyard floor
+  const medallion = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.6, 28), new THREE.MeshBasicMaterial({ color: '#5b9ee0' }));
+  medallion.rotation.x = -Math.PI / 2;
+  medallion.position.set(-11, 0.62, 0);
+  adminGroup.add(medallion);
+
+  // Helper to add clickable Admin wing with crisp navy ink edges + coping rim
+  function addAdminWing(w, h, d, x, y, z) {
+    const g = new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(g, [adminWallMat, adminWallMat, adminRoofMat, adminRoofMat, adminWallMat, adminWallMat]);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.userData = { id: 'w352511730', name: 'Admin Block (Open Entrance & Clock Tower)', short: 'Admin', cx: -109, cz: 106.1 };
+    adminGroup.add(m);
+    pickMeshes.push(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), edgeMat);
+    e.position.copy(m.position);
+    adminGroup.add(e);
+    return m;
+  }
+
+  // Rear Main Admin Spine (east side, behind the big open entrance court)
+  addAdminWing(13.5, 17.5, 50, 9.5, 8.75, 0);
+  // North Wing (Auditorium & Registrar wing, framing north side of open entrance)
+  addAdminWing(24, 16.5, 13.5, -6, 8.25, -18.5);
+  // South Wing (Deans & Accounts wing, framing south side of open entrance)
+  addAdminWing(24, 16.5, 13.5, -6, 8.25, 18.5);
+
+  // Recessed Double-Height Glass Atrium Wall at back of open entrance space
+  const glassBack = new THREE.Mesh(new THREE.BoxGeometry(1.2, 13.5, 22), glassAtriumMat);
+  glassBack.position.set(2.5, 7.2, 0);
+  adminGroup.add(glassBack);
+
+  // Open Airy Entrance Canopy Bridge & 6 Tall Colonnade Columns spanning the big open entrance (see right through!)
+  const porticoCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.4, 25.5), creamMat);
+  porticoCanopy.position.set(-16.5, 11.4, 0);
   porticoCanopy.castShadow = true;
   adminGroup.add(porticoCanopy);
-  const porticoBand = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.55, 24.9), goldTrimMat);
-  porticoBand.position.set(-19.2, 11.45, 0);
+  const porticoBand = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.55, 25.9), goldTrimMat);
+  porticoBand.position.set(-16.5, 12.25, 0);
   adminGroup.add(porticoBand);
   const porticoEdge = new THREE.LineSegments(new THREE.EdgesGeometry(porticoCanopy.geometry, 20), edgeMat);
   porticoEdge.position.copy(porticoCanopy.position);
   adminGroup.add(porticoEdge);
 
   for (let ci = -2.5; ci <= 2.5; ci += 1) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 9.2, 10), creamMat);
-    col.position.set(-22.2, 5.8, ci * 4.1);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.64, 10.6, 10), creamMat);
+    col.position.set(-19.5, 5.7, ci * 4.2);
     col.castShadow = true;
     adminGroup.add(col);
   }
-
-  // Stepped Executive Penthouse Floor & Cornice Crown atop Admin Block (y = 17.5 -> 21.0)
-  const adminPenthouse = new THREE.Mesh(new THREE.BoxGeometry(22, 3.6, 32), adminAccentMat);
-  adminPenthouse.position.set(1.5, 19.3, 0);
-  adminPenthouse.castShadow = true;
-  adminGroup.add(adminPenthouse);
-  const phEdge = new THREE.LineSegments(new THREE.EdgesGeometry(adminPenthouse.geometry, 20), edgeMat);
-  phEdge.position.copy(adminPenthouse.position);
-  adminGroup.add(phEdge);
-  const phCornice = new THREE.Mesh(new THREE.BoxGeometry(23.2, 0.65, 33.2), creamMat);
-  phCornice.position.set(1.5, 21.25, 0);
-  adminGroup.add(phCornice);
+  // Curved arched roof canopy spanning high over the central open entrance space
+  const entryArch = new THREE.Mesh(
+    new THREE.CylinderGeometry(11.5, 11.5, 11, 18, 1, false, 0, Math.PI),
+    new THREE.MeshStandardMaterial({ color: '#8ac2f4', roughness: 0.7, metalness: 0.12 })
+  );
+  entryArch.rotation.z = Math.PI / 2;
+  entryArch.scale.set(0.32, 1, 1);
+  entryArch.position.set(-7.5, 15.2, 0);
+  entryArch.castShadow = true;
+  adminGroup.add(entryArch);
 
   // Arched Auditorium Roof Vault on North Wing of Admin Block
   const audiVault = new THREE.Mesh(
-    new THREE.CylinderGeometry(8.2, 8.2, 16, 16, 1, false, 0, Math.PI),
+    new THREE.CylinderGeometry(6.8, 6.8, 18, 16, 1, false, 0, Math.PI),
     new THREE.MeshStandardMaterial({ color: '#6baae6', roughness: 0.72, metalness: 0.12 })
   );
   audiVault.rotation.z = Math.PI / 2;
   audiVault.scale.set(0.42, 1, 1);
-  audiVault.position.set(0, 17.5, -16);
+  audiVault.position.set(-6, 16.5, -18.5);
   audiVault.castShadow = true;
   adminGroup.add(audiVault);
 
-  // Iconic Admin Block Clock Tower — Multi-tier pedestal, corner pilasters, belfry, 4 clock faces, spire!
+  // Iconic Admin Block Clock Tower — rising cleanly behind the open entrance court!
   const clockTex = (() => {
     const c = document.createElement('canvas');
     c.width = 128; c.height = 128;
@@ -1051,37 +1120,36 @@ function initMap() {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
 
-  const towerBase = new THREE.Mesh(new THREE.BoxGeometry(12.2, 4.5, 12.2), adminDarkMat);
-  towerBase.position.set(0, 23.2, 0); towerBase.castShadow = true; adminGroup.add(towerBase);
-  const towerGeo = new THREE.BoxGeometry(10.2, 13.5, 10.2);
+  const towerBase = new THREE.Mesh(new THREE.BoxGeometry(11.6, 4.5, 11.6), adminDarkMat);
+  towerBase.position.set(9.5, 19.8, 0); towerBase.castShadow = true; adminGroup.add(towerBase);
+  const towerGeo = new THREE.BoxGeometry(9.8, 13.5, 9.8);
   const tower = new THREE.Mesh(towerGeo, adminAccentMat);
-  tower.position.set(0, 31.8, 0); tower.castShadow = true; adminGroup.add(tower);
+  tower.position.set(9.5, 28.6, 0); tower.castShadow = true; adminGroup.add(tower);
   const towerEdges = new THREE.LineSegments(new THREE.EdgesGeometry(towerGeo, 20), edgeMat);
   towerEdges.position.copy(tower.position); adminGroup.add(towerEdges);
 
-  // 4 Vertical Corner Pilasters + Upper & Lower Cornice Bands on Clock Tower
-  for (const sx of [-5.1, 5.1]) for (const sz of [-5.1, 5.1]) {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.9, 14.0, 0.9), creamMat);
-    pil.position.set(sx, 31.8, sz); adminGroup.add(pil);
+  for (const sx of [-4.9, 4.9]) for (const sz of [-4.9, 4.9]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.85, 13.8, 0.85), creamMat);
+    pil.position.set(9.5 + sx, 28.6, sz); adminGroup.add(pil);
   }
-  const tBandLow = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.9, 11.6), creamMat);
-  tBandLow.position.set(0, 25.6, 0); adminGroup.add(tBandLow);
-  const tBandHigh = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.0, 11.6), creamMat);
-  tBandHigh.position.set(0, 38.6, 0); adminGroup.add(tBandHigh);
-  const tBandGold = new THREE.Mesh(new THREE.BoxGeometry(11.9, 0.45, 11.9), goldTrimMat);
-  tBandGold.position.set(0, 39.25, 0); adminGroup.add(tBandGold);
+  const tBandLow = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.85, 11.2), creamMat);
+  tBandLow.position.set(9.5, 22.4, 0); adminGroup.add(tBandLow);
+  const tBandHigh = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.95, 11.2), creamMat);
+  tBandHigh.position.set(9.5, 35.4, 0); adminGroup.add(tBandHigh);
+  const tBandGold = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.42, 11.5), goldTrimMat);
+  tBandGold.position.set(9.5, 36.05, 0); adminGroup.add(tBandGold);
 
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(8.2, 6.4, 4), adminDarkMat);
-  cap.position.set(0, 42.6, 0); cap.rotation.y = Math.PI / 4; cap.castShadow = true; adminGroup.add(cap);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(7.9, 6.2, 4), adminDarkMat);
+  cap.position.set(9.5, 39.4, 0); cap.rotation.y = Math.PI / 4; cap.castShadow = true; adminGroup.add(cap);
   const capEdge = new THREE.LineSegments(new THREE.EdgesGeometry(cap.geometry, 20), edgeMat);
   capEdge.position.copy(cap.position); capEdge.rotation.y = cap.rotation.y; adminGroup.add(capEdge);
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.36, 5.5, 8), goldTrimMat);
-  spire.position.set(0, 48.2, 0); adminGroup.add(spire);
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.35, 5.2, 8), goldTrimMat);
+  spire.position.set(9.5, 44.8, 0); adminGroup.add(spire);
 
   const clockFaceMat = new THREE.MeshBasicMaterial({ map: clockTex });
-  [[0, 5.22, 0], [0, -5.22, Math.PI], [5.22, 0, Math.PI / 2], [-5.22, 0, -Math.PI / 2]].forEach(([ox, oz, ry]) => {
-    const face = new THREE.Mesh(new THREE.CircleGeometry(3.15, 24), clockFaceMat);
-    face.position.set(ox, 33.4, oz);
+  [[0, 5.02, 0], [0, -5.02, Math.PI], [5.02, 0, Math.PI / 2], [-5.02, 0, -Math.PI / 2]].forEach(([ox, oz, ry]) => {
+    const face = new THREE.Mesh(new THREE.CircleGeometry(3.0, 24), clockFaceMat);
+    face.position.set(9.5 + ox, 30.2, oz);
     face.rotation.y = ry;
     adminGroup.add(face);
   });
