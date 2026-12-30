@@ -283,6 +283,7 @@ function initMap() {
   const addrCloseBtn = document.getElementById('addr-close');
   const searchInput = document.getElementById('search-input');
   const searchResults = document.getElementById('search-results');
+  const btn2D = document.getElementById('btn-2d');
   const btnGrid = document.getElementById('btn-grid');
   const btnLabels = document.getElementById('btn-labels');
   const errorBox = document.getElementById('error-box');
@@ -305,7 +306,11 @@ function initMap() {
   scene.background = new THREE.Color('#9db4c8');
   scene.fog = new THREE.Fog('#9db4c8', 950, 1750);
 
-  const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 2, 3200);
+  const perspCam = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 2, 3200);
+  const orthoCam = new THREE.OrthographicCamera(-400, 400, 300, -300, 10, 3200);
+  let is2D = false;
+  let saved3D = { yaw: -0.34, pitch: 0.80 };
+  const getActiveCamera = () => (is2D ? orthoCam : perspCam);
 
   // Soft crisp daylight matching the bright 3D pause-map screenshots
   const hemi = new THREE.HemisphereLight('#eef6ff', '#8ea2b8', 0.96);
@@ -1647,6 +1652,25 @@ function initMap() {
     selectedSquare = null;
   });
 
+  function set2DMode(enable) {
+    if (enable === is2D) return;
+    if (enable) {
+      saved3D = { yaw: state.yaw, pitch: state.pitch };
+      is2D = true;
+      state.yaw = 0; // crisp North-up 2D map
+    } else {
+      is2D = false;
+      state.yaw = saved3D.yaw;
+      state.pitch = saved3D.pitch;
+    }
+    btn2D.classList.toggle('is-on', is2D);
+    btn2D.setAttribute('aria-pressed', String(is2D));
+    btn2D.textContent = is2D ? '3D' : '2D';
+    updateCamera();
+  }
+
+  btn2D.addEventListener('click', () => set2DMode(!is2D));
+
   btnGrid.addEventListener('click', () => {
     showGrid = !showGrid;
     gridGroup.visible = showGrid;
@@ -1721,17 +1745,33 @@ function initMap() {
   function updateCamera() {
     state.tx = THREE.MathUtils.clamp(state.tx, -380, 320);
     state.tz = THREE.MathUtils.clamp(state.tz, -400, 380);
-    state.dist = THREE.MathUtils.clamp(state.dist, 95, 1050);
+    state.dist = THREE.MathUtils.clamp(state.dist, 95, 1150);
     state.pitch = THREE.MathUtils.clamp(state.pitch, 0.30, 1.50);
 
-    const cp = Math.cos(state.pitch);
-    const sp = Math.sin(state.pitch);
-    camera.position.set(
-      state.tx + Math.sin(state.yaw) * cp * state.dist,
-      sp * state.dist,
-      state.tz + Math.cos(state.yaw) * cp * state.dist
-    );
-    camera.lookAt(state.tx, 0, state.tz);
+    if (is2D) {
+      // True top-down OrthographicCamera — zero perspective lean, razor-sharp 18m squares!
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const halfH = state.dist * 0.44;
+      const halfW = halfH * aspect;
+      orthoCam.left = -halfW;
+      orthoCam.right = halfW;
+      orthoCam.top = halfH;
+      orthoCam.bottom = -halfH;
+      orthoCam.position.set(state.tx, 900, state.tz);
+      orthoCam.up.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+      orthoCam.lookAt(state.tx, 0, state.tz);
+      orthoCam.updateProjectionMatrix();
+    } else {
+      const cp = Math.cos(state.pitch);
+      const sp = Math.sin(state.pitch);
+      perspCam.position.set(
+        state.tx + Math.sin(state.yaw) * cp * state.dist,
+        sp * state.dist,
+        state.tz + Math.cos(state.yaw) * cp * state.dist
+      );
+      perspCam.up.set(0, 1, 0);
+      perspCam.lookAt(state.tx, 0, state.tz);
+    }
   }
 
   function panByScreen(dx, dy) {
@@ -1762,7 +1802,7 @@ function initMap() {
   function pickBuildingOrSquare(clientX, clientY) {
     ndc.x = (clientX / window.innerWidth) * 2 - 1;
     ndc.y = -(clientY / window.innerHeight) * 2 + 1;
-    raycaster.setFromCamera(ndc, camera);
+    raycaster.setFromCamera(ndc, getActiveCamera());
     const hits = raycaster.intersectObjects(pickMeshes, false);
     if (hits.length) {
       const info = hits[0].object.userData;
@@ -1861,8 +1901,9 @@ function initMap() {
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     const k = e.key.toLowerCase();
-    if (k === 'r') { flyTarget = { x: DEFAULT_STATE.tx, z: DEFAULT_STATE.tz, dist: DEFAULT_STATE.dist }; state.yaw = DEFAULT_STATE.yaw; state.pitch = DEFAULT_STATE.pitch; return; }
+    if (k === 'r') { flyTarget = { x: DEFAULT_STATE.tx, z: DEFAULT_STATE.tz, dist: DEFAULT_STATE.dist }; if (!is2D) { state.yaw = DEFAULT_STATE.yaw; state.pitch = DEFAULT_STATE.pitch; } else { state.yaw = 0; } return; }
     if (k === 'g') { btnGrid.click(); return; }
+    if (k === '2') { set2DMode(!is2D); return; }
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
@@ -1872,14 +1913,16 @@ function initMap() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     if (!w || !h) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    perspCam.aspect = w / h;
+    perspCam.updateProjectionMatrix();
+    updateCamera();
     renderer.setSize(w, h, false);
   });
 
   // Expose tiny QA helper
   window.__nsutMap = {
     setView(v) { Object.assign(state, v); flyTarget = null; updateCamera(); },
+    set2D(flag) { set2DMode(Boolean(flag)); },
     selectSquare(code) {
       const sq = GRID_SQUARES.find((s) => s.code === String(code).toUpperCase());
       if (sq) { selectLocation(sq.cx, sq.cz, null); flyTarget = { x: sq.cx, z: sq.cz, dist: 340 }; }
@@ -1888,6 +1931,7 @@ function initMap() {
     getState() {
       return {
         ...state,
+        is2D,
         campusBuildings: EXACT_BUILDINGS.length,
         gridSize: GRID_SIZE,
         gridSquares: GRID_SQUARES.length,
@@ -1900,10 +1944,11 @@ function initMap() {
   };
 
   function renderOverlays(w, h) {
+    const cam = getActiveCamera();
     // 1. Landmark icon pins
     const pinRects = [];
     for (const item of pinEls) {
-      item.vec.set(item.p.x, item.p.y, item.p.z).project(camera);
+      item.vec.set(item.p.x, item.p.y, item.p.z).project(cam);
       if (item.vec.z > 1 || item.vec.x < -1.04 || item.vec.x > 1.04 || item.vec.y < -1.04 || item.vec.y > 1.04) {
         item.btn.style.display = 'none';
         continue;
@@ -1923,7 +1968,7 @@ function initMap() {
         item.el.style.display = 'none';
         continue;
       }
-      item.vec.set(item.x, item.y, item.z).project(camera);
+      item.vec.set(item.x, item.y, item.z).project(cam);
       if (item.vec.z > 1 || item.vec.x < -0.94 || item.vec.x > 0.94 || item.vec.y < -0.92 || item.vec.y > 0.90) {
         item.el.style.display = 'none';
         continue;
@@ -1964,7 +2009,7 @@ function initMap() {
           const dx = sq.cx - state.tx, dz = sq.cz - state.tz;
           if (dx * dx + dz * dz > radiusSq) continue;
         }
-        tmpGridVec.set(sq.cx, 0.7, sq.cz).project(camera);
+        tmpGridVec.set(sq.cx, 0.7, sq.cz).project(cam);
         if (tmpGridVec.z > 1 || tmpGridVec.x < -0.94 || tmpGridVec.x > 0.94 || tmpGridVec.y < -0.90 || tmpGridVec.y > 0.90) continue;
         const px = (tmpGridVec.x * 0.5 + 0.5) * w;
         const py = (-tmpGridVec.y * 0.5 + 0.5) * h;
@@ -2036,7 +2081,7 @@ function initMap() {
       const s = 0.85 + Math.sin(now * 0.006) * 0.16;
       ftnJet.scale.set(1, s, 1);
     }
-    renderer.render(scene, camera);
+    renderer.render(scene, getActiveCamera());
     renderOverlays(window.innerWidth, window.innerHeight);
     window.__nsutMapReady = true;
   }

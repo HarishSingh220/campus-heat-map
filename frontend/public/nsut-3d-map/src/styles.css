@@ -147,7 +147,7 @@ html, body {
   top: 14px;
   left: 14px;
   z-index: 35;
-  width: min(360px, calc(100vw - 28px));
+  width: min(410px, calc(100vw - 28px));
   pointer-events: auto;
 }
 
