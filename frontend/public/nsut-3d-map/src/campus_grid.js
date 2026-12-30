@@ -76,8 +76,8 @@ export const BLOCK_NAME_OVERRIDES = {
   w984175159:  { name: 'Sports Pavilion — Central Stand', short: 'Central Stand', major: false },
   w984175161:  { name: 'Track Finish Pavilion Box', short: 'Finish Box', major: false },
   w984175160:  { name: 'Sports Pavilion — South Stand', short: 'South Stand', major: false },
-  w1178355676: { name: 'Indoor Sports & Gym Hall', short: 'Indoor Gym', major: true },
-  w1178355675: { name: 'Sports Complex Utility Room', short: 'Sports Utility', major: false },
+  w1178355676: { name: 'Indoor Sports Hall & Pavilion', short: 'Indoor Hall', major: true },
+  w1178355675: { name: 'Sports Complex Gym', short: 'Sports Gym', major: true },
   w952398078:  { name: 'Faculty Towers Block A (SW)', short: 'Faculty Block A', major: true },
   w952398079:  { name: 'Faculty Towers Block B (SW)', short: 'Faculty Block B', major: false },
   w351081640:  { name: 'Faculty Residence F-1', short: 'Faculty F-1', major: false },
@@ -167,7 +167,9 @@ const OPEN_LANDMARKS = [
   { name: 'Staff Quarters Park', x: -31, z: -253, r: 45 },
   { name: 'Parking', x: -214, z: 24, r: 45 },
   { name: 'Main Staff Parking', x: -201, z: 197, r: 48 },
-  { name: 'Library Parking', x: 130, z: 39, r: 42 }
+  { name: 'Library Parking', x: 130, z: 39, r: 42 },
+  { name: 'Gym (Below Library)', x: 102, z: 74, r: 24 },
+  { name: 'Sports Complex Gym', x: 251, z: 323, r: 24 }
 ];
 
 function cardinalSuffix(dx, dz) {

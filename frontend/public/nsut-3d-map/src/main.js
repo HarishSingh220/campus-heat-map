@@ -130,6 +130,8 @@ const LANDMARK_PINS = [
   { id: 'flag', label: 'Flag Roundabout (Nesci Lawns I & II)', x: -175, z: 126, y: 24, icon: 'flag', cls: 'pin-gold' },
   { id: 'fountain', label: 'Central Fountain Quad', x: -23, z: 82, y: 8, icon: 'sport', cls: 'pin-teal' },
   { id: 'library', label: 'Central Library, SAC & Gym', x: 96, z: 48, y: 25, icon: 'book', cls: 'pin-teal' },
+  { id: 'lib-gym', label: 'Gym (Below Library)', x: 102, z: 74, y: 8, icon: 'sport', cls: 'pin-green' },
+  { id: 'sports-gym', label: 'Sports Complex Gym', x: 251, z: 323, y: 9, icon: 'sport', cls: 'pin-green' },
   { id: 'block4', label: 'Block-4 (ECE & BT)', x: -55, z: 150, y: 20, icon: 'grad', cls: 'pin-blue' },
   { id: 'block5', label: 'Block-5 (COE & IT)', x: 42, z: 118, y: 20, icon: 'grad', cls: 'pin-blue' },
   { id: 'block6', label: 'Block-6 (ICE & MPAE)', x: -38, z: 29, y: 20, icon: 'grad', cls: 'pin-blue' },
