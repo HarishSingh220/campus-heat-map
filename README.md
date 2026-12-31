@@ -125,6 +125,10 @@ Errors use `{"error": {"code": "...", "message": "..."}}`.
 | POST | `/api/forum/topics/<id>/comments` | comment on a topic |
 | DELETE | `/api/forum/comments/<id>` | delete own comment |
 | PUT, DELETE | `/api/forum/topics/<id>/reactions/<emoji>` | add / remove emoji reaction |
+| GET, POST | `/api/location/requests` | list incoming/outgoing requests or create a request |
+| POST | `/api/location/requests/<id>/approve` | target user approves and supplies lat/lng |
+| POST | `/api/location/requests/<id>/deny` | target user denies the request |
+| GET | `/api/location/requests/<id>/location` | requester reads an approved lat/lng |
 
 Allowed reactions: 👍 ❤️ 😂 🎉 🔥 👀 😮 😢.
 

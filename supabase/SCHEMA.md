@@ -8,6 +8,7 @@ This directory holds the database migrations for the campus-heat-map project:
 | `migrations/20261228000002_forum.sql` | `public.forum_topics`, `public.forum_comments`, `public.forum_reactions`, their indexes, triggers, RLS policies and grants |
 | `migrations/20261228000003_privacy_hardening.sql` | Replaces `handle_new_user()` with a neutral display-name fallback (no email local-part), replaces the broad `forum_reactions` SELECT policy with own-rows-only, adds `forum_reaction_summaries(uuid[])` RPC |
 | `migrations/20261228000004_oauth_profile_metadata.sql` | Replaces `handle_new_user()` again to ingest OAuth metadata: display name from `display_name` → `full_name` → `name` → `user_name` → `preferred_username` → `'New reader'`, and `avatar_url` from `avatar_url` / `picture` (https, ≤ 500 chars only) |
+| `migrations/20261229000001_location_sharing.sql` | Adds consent-based P2P location requests and approved lat/lng shares |
 
 `config.toml` is managed separately by the project lead (`supabase init` / `supabase link`).
 
@@ -24,6 +25,7 @@ The migrations must run as a role that owns the created objects and can create a
 3. Paste the full contents of `migrations/20261228000002_forum.sql` and run it.
 4. Paste the full contents of `migrations/20261228000003_privacy_hardening.sql` and run it. (This file ends with `notify pgrst, 'reload schema';` so PostgREST picks up the new policy and RPC.)
 5. Paste the full contents of `migrations/20261228000004_oauth_profile_metadata.sql` and run it. (Function-only replacement for the signup trigger; no API schema change and no `notify pgrst` needed.)
+6. Paste the full contents of `migrations/20261229000001_location_sharing.sql` and run it. (This creates consent-based location request/share tables and an atomic approval RPC.)
 
 ### Option B: Supabase CLI
 

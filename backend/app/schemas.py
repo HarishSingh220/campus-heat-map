@@ -1,6 +1,7 @@
 """Request validation models (pydantic v2)."""
 
 from typing import Optional
+from uuid import UUID
 from urllib.parse import urlparse
 
 from flask import request
@@ -148,6 +149,15 @@ class CommentCreate(StrictModel):
         if not 1 <= len(value) <= 2000:
             raise ValueError("body must be 1-2000 characters.")
         return value
+
+
+class LocationRequestCreate(StrictModel):
+    target_user_id: UUID
+
+
+class LocationShareApproval(StrictModel):
+    lat: float = Field(strict=True, ge=-90, le=90, allow_inf_nan=False)
+    lng: float = Field(strict=True, ge=-180, le=180, allow_inf_nan=False)
 
 
 class PaginationParams(BaseModel):
