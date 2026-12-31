@@ -14,7 +14,7 @@ from ..supabase import get_client
 
 bp = Blueprint("me", __name__)
 
-_PROFILE_SELECT = "id,display_name,avatar_url,bio,is_verified,created_at"
+_PROFILE_SELECT = "id,display_name,avatar_url,bio,is_verified,reputation,created_at"
 _TOPIC_SELECT = (
     "*," 
     "author:profiles!forum_topics_author_id_fkey(id,display_name,avatar_url,is_verified),"

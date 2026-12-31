@@ -79,6 +79,64 @@ def _validated_claims(claims) -> tuple[str, dict]:
     return str(parsed_subject), claims
 
 
+def _resolve_provider(claims: dict) -> str:
+    metadata = claims.get("app_metadata")
+    if not isinstance(metadata, dict):
+        return ""
+    raw = metadata.get("provider")
+    provider = raw.strip().lower() if isinstance(raw, str) else ""
+    if not provider:
+        providers = metadata.get("providers")
+        if isinstance(providers, list) and providers:
+            first = providers[0]
+            if isinstance(first, str):
+                provider = first.strip().lower()
+    return provider
+
+
+def _enforce_provider_gate(claims: dict) -> None:
+    provider = _resolve_provider(claims)
+    if provider == "google":
+        email = claims.get("email")
+        if not isinstance(email, str):
+            raise ApiError(
+                "google_domain_not_allowed",
+                "Google sign-in is limited to @nsut.ac.in accounts.",
+                403,
+            )
+        if claims.get("email_verified") is False:
+            raise ApiError(
+                "google_domain_not_allowed",
+                "Google sign-in is limited to @nsut.ac.in accounts.",
+                403,
+            )
+        normalized = email.strip().lower()
+        if (
+            any(ch.isspace() for ch in normalized)
+            or normalized.count("@") != 1
+        ):
+            raise ApiError(
+                "google_domain_not_allowed",
+                "Google sign-in is limited to @nsut.ac.in accounts.",
+                403,
+            )
+        local, domain = normalized.split("@", 1)
+        if not local or domain != "nsut.ac.in":
+            raise ApiError(
+                "google_domain_not_allowed",
+                "Google sign-in is limited to @nsut.ac.in accounts.",
+                403,
+            )
+        return
+    if provider == "github":
+        return
+    raise ApiError(
+        "oauth_required",
+        "Only Google and GitHub sign-in is supported.",
+        403,
+    )
+
+
 def require_user(view):
     """Require a valid Supabase access token and set g.user_id from its subject."""
 
@@ -104,6 +162,7 @@ def require_user(view):
             raise _unauthorized() from exc
 
         user_id, claims = _validated_claims(claims)
+        _enforce_provider_gate(claims)
         g.user_id = user_id
         g.user_email = claims.get("email")
         g.token = token

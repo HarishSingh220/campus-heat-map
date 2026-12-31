@@ -137,10 +137,9 @@ export function OAuthButtons({
         ))}
       </div>
 
-      <p className="mt-5 flex items-center gap-3 font-body text-xs font-bold uppercase tracking-[0.14em] text-faded">
-        <span aria-hidden="true" className="h-px flex-1 bg-ink/40" />
-        <span>or use your email</span>
-        <span aria-hidden="true" className="h-px flex-1 bg-ink/40" />
+      <p className="mt-5 border-t border-ink/40 pt-4 text-sm leading-relaxed text-faded">
+        Google sign-in is limited to <strong className="font-bold text-ink">@nsut.ac.in</strong>{" "}
+        email addresses. GitHub accounts are always welcome.
       </p>
     </div>
   );

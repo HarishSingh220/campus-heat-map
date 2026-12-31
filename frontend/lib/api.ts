@@ -1,5 +1,10 @@
 import { supabase } from "@/lib/supabase";
 import type {
+  AdminSessionResponse,
+  AdminUser,
+  AdminUserResponse,
+  AdminUsersParams,
+  AdminUsersResponse,
   ApiErrorEnvelope,
   Comment,
   CommentResponse,
@@ -14,6 +19,7 @@ import type {
   TopicDetailResponse,
   TopicResponse,
   TopicsResponse,
+  UpdateAdminUserInput,
   UpdateMeInput,
   User,
   UserResponse,
@@ -88,6 +94,7 @@ interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
+  adminToken?: string;
 }
 
 async function getAuthorizationHeaders(): Promise<Record<string, string>> {
@@ -101,12 +108,15 @@ async function getAuthorizationHeaders(): Promise<Record<string, string>> {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, signal } = options;
+  const { method = "GET", body, signal, adminToken } = options;
 
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...(await getAuthorizationHeaders()),
   };
+  if (adminToken) {
+    headers["X-Admin-Token"] = adminToken;
+  }
 
   let payload: string | undefined;
   if (body !== undefined) {
@@ -284,4 +294,45 @@ export async function removeReaction(
     { method: "DELETE" },
   );
   return response.reactions;
+}
+
+export async function createAdminSession(
+  password: string,
+  signal?: AbortSignal,
+): Promise<{ token: string; expires_at: string }> {
+  const response = await request<AdminSessionResponse>("/api/admin/session", {
+    method: "POST",
+    body: { password },
+    signal,
+  });
+  return response.admin_session;
+}
+
+export async function listAdminUsers(
+  adminToken: string,
+  params: AdminUsersParams = {},
+  signal?: AbortSignal,
+): Promise<AdminUsersResponse> {
+  const search = new URLSearchParams();
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  const q = params.q?.trim();
+  if (q) search.set("q", q);
+  const query = search.toString();
+  return request<AdminUsersResponse>(
+    `/api/admin/users${query.length > 0 ? `?${query}` : ""}`,
+    { adminToken, signal },
+  );
+}
+
+export async function updateAdminUser(
+  adminToken: string,
+  userId: string,
+  patch: UpdateAdminUserInput,
+): Promise<AdminUser> {
+  const response = await request<AdminUserResponse>(
+    `/api/admin/users/${encodeURIComponent(userId)}`,
+    { method: "PATCH", body: patch, adminToken },
+  );
+  return response.user;
 }

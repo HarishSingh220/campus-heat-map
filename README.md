@@ -1,22 +1,49 @@
 # Campus Heatmap — The Campus Chronicle
 
-A campus heatmap app with a campus-events forum. Verified accounts can post events
-(name, description, host, hosting society/committee, venue pin). Every signed-in
-reader can comment and react with emojis; each user has a `/me` page with profile
-details and the posts they reacted to.
+A campus heatmap and campus-events forum for NSUT. Students sign in with Google
+(`@nsut.ac.in` only) or GitHub, follow campus events, comment and react, and keep
+a public profile with a reputation score.
+
+## Features
+
+- **Campus newspaper home page** with the latest events and forum activity.
+- **Events forum** — verified accounts can post events (name, description, host,
+  society/committee, venue pin). Signed-in readers can comment and react with
+  emojis; authors can delete their own topics and comments.
+- **Profile** at `/profile` — display name, avatar, bio, joined date, reaction
+  history and reputation.
+- **Reputation** — `profiles.reputation` (`0`–`1,000,000`, default `0`), returned
+  by `/api/me` and editable only through the admin copy desk.
+- **OAuth-only accounts** — Google and GitHub sign-in only. Google sign-ups are
+  restricted to `@nsut.ac.in`; email/password sign-up and sign-in are disabled.
+- **Hidden admin copy desk** at `/copy-desk/<ADMIN_PANEL_KEY>` — search, inspect
+  and edit every reader profile (display name, avatar, bio, verified flag,
+  reputation). Protected by server-side URL key, allowlisted account, desk
+  password and a short-lived admin token, with an audit log.
+- **3D campus map** static assets in `frontend/public/nsut-3d-map/`.
 
 ## Stack
 
 | Part | Where | Tech |
 |---|---|---|
-| Web | `frontend/` | Next.js 16 (App Router, TypeScript), Tailwind v4, MapLibre GL JS |
-| API | `backend/` | Flask, Supabase JWT verification (JWKS), PostgREST, pydantic |
-| Database | `supabase/` | Postgres 17, RLS, auth trigger, SQL migrations |
+| Web | `frontend/` | Next.js 16 (App Router, TypeScript), Tailwind CSS v4, MapLibre GL JS |
+| API | `backend/` | Flask, Supabase JWT verification, PostgREST, pydantic, Flask-Limiter |
+| Database | `supabase/` | Postgres, RLS, Auth, SQL migrations |
 
-Database tables, columns, constraints, functions and RLS are documented in
-[`supabase/SCHEMA.md`](supabase/SCHEMA.md).
+Database tables, columns, constraints, functions, policies and migration order
+are documented in [`supabase/SCHEMA.md`](supabase/SCHEMA.md).
 
-## Setup
+## Repository layout
+
+```text
+frontend/     Next.js app (App Router), components, lib helpers
+backend/      Flask API app factory, blueprints, tests
+supabase/     SQL migrations, config and SCHEMA.md
+.agents/      AI skills used by the project agents
+.github/      GitHub Actions CI (backend pytest)
+```
+
+## Getting started
 
 ### 1. Environment files
 
@@ -25,30 +52,25 @@ Copy the examples and fill in values:
 - `frontend/.env.local` from `frontend/.env.example`
 - `backend/.env` from `backend/.env.example`
 
-Only publishable/public keys belong in the frontend. The browser never receives a
-Supabase secret key or database password. Keep `.env` files out of git.
+Only publishable/public keys belong in the browser. The browser never receives
+`SUPABASE_SECRET_KEY`, `ADMIN_PANEL_KEY` or any other server-only secret. Root
+`.env.example` documents the combined set of variables.
 
 ### 2. Database
 
-Migrations live in `supabase/migrations/` and are applied in filename order:
+Migrations live in `supabase/migrations/` and are applied in filename order
+(use the Supabase SQL Editor, or link the project and run `supabase db push`).
+Migrations
+`20261230000005_reputation.sql` through `20261230000008_auth_data_layer.sql`
+add reputation, the admin functions/audit log, provider/domain signup
+restrictions and the data-layer identity guard.
 
-```powershell
-cd backend
-$env:PGPASSWORD = "<database password>"   # never commit this
-# from repo root with the Supabase CLI:
-supabase db push --remote "postgresql://postgres:<url-encoded-password>@db.<project-ref>.supabase.co:5432/postgres"
-```
+In the hosted Supabase dashboard:
 
-Or paste each migration file into the Supabase SQL Editor in order.
-
-To let someone create forum topics, mark their profile verified (SQL Editor or
-service role — never from the browser):
-
-```sql
-update public.profiles
-set is_verified = true
-where id = (select id from auth.users where email = 'person@example.edu');
-```
+- Enable **Google** and **GitHub** providers and disable the **Email** provider.
+- Remove or ban any pre-existing email/password or non-`@nsut.ac.in` Google
+  accounts.
+- Add the app's `/auth/callback` URLs to the allowed redirect URLs.
 
 ### 3. Backend (Flask API)
 
@@ -66,58 +88,89 @@ python -m venv .venv
 cd frontend
 npm install
 npm run dev                                 # http://localhost:3000
+npm run lint
 ```
 
 `NEXT_PUBLIC_API_URL` points at the Flask API (`http://localhost:5000`).
-`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is optional: when set, the event location picker
-uses Google Maps (Places + Geocoder); when empty it falls back to MapLibre GL JS
-with OpenStreetMap tiles and Nominatim search.
+`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is optional: when set, the event location
+picker uses Google Maps; when empty it falls back to MapLibre GL JS with
+OpenStreetMap tiles and Nominatim search.
 
-Styling is Tailwind CSS v4 utilities. Theme tokens (palette, fonts, shadows, the
-sheet animation and the `desk:` 900px breakpoint) live in
-`frontend/app/globals.css`; repeated utility recipes (buttons, fields, chips,
-page padding) are readable constants in `frontend/lib/styles.ts`; components put
-the utilities straight in JSX. Only base document defaults, MapLibre control
-overrides and the reduced-motion safety net remain as plain CSS.
+Styling is Tailwind CSS v4 utilities. Theme tokens live in
+`frontend/app/globals.css`; repeated utility recipes are in
+`frontend/lib/styles.ts`.
 
-### 5. Social sign-in (Google and GitHub OAuth)
+## Authentication (OAuth only)
 
-OAuth is handled by Supabase Auth; the frontend only calls
-`supabase.auth.signInWithOAuth({ provider: "google" | "github" })` and reuses the
-existing Supabase session. No OAuth client secret or extra frontend environment
-variable is needed — the client ID and secret are stored only in the Supabase
-Dashboard.
+OAuth is handled by Supabase Auth. The frontend only calls
+`supabase.auth.signInWithOAuth({ provider: "google" | "github" })` and reuses
+the Supabase session. No OAuth client secret is stored in the frontend.
 
-1. In Google Cloud Console (APIs & Services → Credentials), create an OAuth 2.0
-   Web client. Add this **Authorized redirect URI**:
-   `https://<project-ref>.supabase.co/auth/v1/callback`. Add your local
-   (`http://localhost:3000`) and production origins under **Authorized
-   JavaScript origins**.
-2. In GitHub (Settings → Developer settings → OAuth Apps), create an OAuth App
-   with the same **Authorization callback URL**:
-   `https://<project-ref>.supabase.co/auth/v1/callback`
-3. In the Supabase Dashboard → Authentication → Sign In / Providers, enable
-   **Google** and **GitHub** and paste each provider's client ID and secret.
-4. In Supabase → Authentication → URL Configuration, add these **Redirect URLs**
-   (the app redirects OAuth callbacks to `/auth/callback`):
+1. In Google Cloud Console, create an OAuth 2.0 Web client with authorized
+   redirect URI `https://<project-ref>.supabase.co/auth/v1/callback` and add
+   your local/production origins under authorized JavaScript origins.
+2. In GitHub → Developer settings → OAuth Apps, create an OAuth App with the
+   same callback URL.
+3. In Supabase → Authentication → Providers, enable **Google** and **GitHub**
+   and paste each client ID and secret.
+4. In Supabase → URL Configuration, add:
    - `http://localhost:3000/auth/callback`
-   - `https://<your-production-origin>/auth/callback`
+   - `https://<production-origin>/auth/callback`
 
-   Set the Site URL to the production origin. OAuth metadata (name, avatar) is
-   copied into new `public.profiles` rows by migration
-   `supabase/migrations/20261228000004_oauth_profile_metadata.sql`, so apply the
-   migrations before testing sign-in. OAuth accounts start with
-   `is_verified = false`, exactly like email sign-ups.
+Sign-in and sign-up pages show only Google and GitHub buttons. New Google
+accounts must use an `@nsut.ac.in` address; the rule is enforced in the
+database trigger/RLS, the Flask API and the frontend callback. GitHub accounts
+(including those without a public email) remain allowed. Email/password UI and
+the Supabase Email provider are disabled.
+
+## Admin copy desk
+
+The admin panel is a server-gated route at `/copy-desk/<ADMIN_PANEL_KEY>`.
+Any other or missing key returns the normal 404. The route sends `noindex`,
+`Cache-Control: no-store`, `Referrer-Policy: no-referrer` and
+`X-Frame-Options: DENY`, and is not linked from the site navigation.
+
+Setup in `backend/.env` (server-only):
+
+```env
+ADMIN_EMAILS=you@nsut.ac.in,another-admin@example.com
+ADMIN_PASSWORD_HASH=<werkzeug password hash>
+ADMIN_SESSION_SECRET=<random 32+ character string>
+ADMIN_SESSION_TTL=900
+SUPABASE_SECRET_KEY=<server-only Supabase secret key>
+```
+
+Generate the password hash locally (never store the plaintext password):
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('your-password'))"
+```
+
+Set the matching hidden URL key in `frontend/.env.local`:
+
+```env
+ADMIN_PANEL_KEY=<random 32+ character URL-safe string>
+```
+
+How it works: a signed-in OAuth account whose email is in `ADMIN_EMAILS` enters
+the desk password on the hidden route. The API verifies the Werkzeug hash and
+returns a short-lived HS256 admin token bound to the account; the UI stores it
+in `sessionStorage` and sends it as `X-Admin-Token` on admin requests. Admin
+database operations use server-side service-role RPCs (`admin_list_users`,
+`admin_update_profile`) and write to `public.admin_audit_log`. Restart the
+backend after changing env values.
 
 ## API overview
 
-All endpoints except `GET /api/health` require `Authorization: Bearer <supabase access token>`.
-Errors use `{"error": {"code": "...", "message": "..."}}`.
+All endpoints except `GET /api/health` require
+`Authorization: Bearer <supabase access token>`. Errors use
+`{"error": {"code": "...", "message": "..."}}`.
 
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/health` | public |
-| GET, PATCH | `/api/me` | profile details / update display_name, avatar_url, bio |
+| GET, PATCH | `/api/me` | profile details (includes `reputation`) / update `display_name`, `avatar_url`, `bio` |
 | GET | `/api/me/reactions` | topics the caller reacted to (`limit`, `offset`) |
 | GET | `/api/forum/topics` | list topics (`limit`, `offset`) |
 | POST | `/api/forum/topics` | verified accounts only; event + venue location |
@@ -125,26 +178,20 @@ Errors use `{"error": {"code": "...", "message": "..."}}`.
 | POST | `/api/forum/topics/<id>/comments` | comment on a topic |
 | DELETE | `/api/forum/comments/<id>` | delete own comment |
 | PUT, DELETE | `/api/forum/topics/<id>/reactions/<emoji>` | add / remove emoji reaction |
+| POST | `/api/admin/session` | allowlisted account + desk password → short-lived admin token |
+| GET | `/api/admin/users` | admin token required via `X-Admin-Token`; search/paginate readers |
+| PATCH | `/api/admin/users/<id>` | admin token required; edit profile fields, verified flag, reputation |
 
 Allowed reactions: 👍 ❤️ 😂 🎉 🔥 👀 😮 😢.
 
-## Auth model
+## Tests and CI
 
-Supabase Auth (email + password, Google OAuth and GitHub OAuth). Flask verifies the
-Supabase access token against the project JWKS, takes the user ID only from the
-verified token, and calls PostgREST with the user's own token so Row Level
-Security applies. OAuth sessions return through the frontend `/auth/callback` page
-and use the same access tokens and API endpoints as password sign-ins; the OAuth
-flow only runs in the browser with the publishable key. New OAuth profiles take
-their display name and https avatar from provider metadata (never from the email
-address) and remain unverified until a moderator marks them verified. The forum is
-visible to signed-in users only; the `anon` role has no table access.
+- Backend: `cd backend && python -m pytest -q` (no network required; uses fakes).
+- Frontend: `cd frontend && npm run lint`.
+- GitHub Actions runs backend pytest on pushes and pull requests to `main` that
+  touch `backend/**` or `.github/workflows/backend-ci.yml` (plus manual dispatch).
+  See `.github/workflows/backend-ci.yml`.
 
-## Deployment notes
+## License
 
-- Run the API with gunicorn, never `run.py`/Flask debug mode.
-- Rate limiting uses in-process memory storage, which is per worker; use a shared
-  store (e.g. Redis) when running multiple workers.
-- JWKS is cached in-process with a short timeout; keep server clocks synced.
-- To enable Google Maps, add a browser-restricted `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`
-  with Maps JavaScript API, Places API and Geocoding API enabled.
+See [`LICENSE`](LICENSE).

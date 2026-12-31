@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { LoadingPanel } from "@/components/Feedback";
 import { Stamp } from "@/components/Stamp";
+import { oauthIdentityIssue } from "@/lib/account";
 import { safeNextPath, signInPath } from "@/lib/format";
 import { consumeOAuthNextPath, oauthCallbackError } from "@/lib/oauth";
 import { PAGE_PAD } from "@/lib/styles";
@@ -25,13 +26,17 @@ const SECONDARY_LINK_CLASSES =
  */
 export function OAuthCallbackView() {
   const router = useRouter();
-  const { user, loading } = useAuth();
+  const { user, loading, clearSession } = useAuth();
 
   const [captured, setCaptured] = useState(false);
   const [callbackError, setCallbackError] = useState<string | null>(null);
+  const [identityError, setIdentityError] = useState<string | null>(null);
   const [nextPath, setNextPath] = useState("/forum");
   const capturedRef = useRef(false);
   const redirectedRef = useRef(false);
+
+  // Provider/domain check (Google limited to @nsut.ac.in, GitHub allowed).
+  const identityIssue = user ? oauthIdentityIssue(user) : null;
 
   // Read the raw URL and saved return path once on mount, before any redirect
   // or URL clean-up. The ref guard stops React strict mode's double effect
@@ -56,16 +61,55 @@ export function OAuthCallbackView() {
     }
   }, [captured, loading]);
 
-  // Redirect only once the callback has been inspected, auth has settled, a
-  // reader exists, and the provider reported no error.
+  // Drop sessions from unsupported providers or non-NSUT Google accounts
+  // instead of letting them into the app.
   useEffect(() => {
-    if (!captured || loading || callbackError !== null || !user) return;
+    if (!identityIssue) return;
+    const message = identityIssue;
+    const timer = window.setTimeout(() => {
+      setIdentityError(message);
+      clearSession();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [identityIssue, clearSession]);
+
+  // Redirect only once the callback has been inspected, auth has settled, a
+  // reader exists, the identity is allowed, and the provider reported no error.
+  useEffect(() => {
+    if (
+      !captured ||
+      loading ||
+      callbackError !== null ||
+      identityIssue !== null ||
+      !user
+    ) {
+      return;
+    }
     if (redirectedRef.current) return;
     redirectedRef.current = true;
     router.replace(safeNextPath(nextPath));
-  }, [captured, loading, callbackError, user, nextPath, router]);
+  }, [
+    captured,
+    loading,
+    callbackError,
+    identityIssue,
+    user,
+    nextPath,
+    router,
+  ]);
 
-  const failed = captured && !loading && (callbackError !== null || !user);
+  const failed =
+    captured &&
+    !loading &&
+    (callbackError !== null ||
+      identityIssue !== null ||
+      identityError !== null ||
+      !user);
+  const errorMessage =
+    callbackError ??
+    identityError ??
+    identityIssue ??
+    "The sign-in didn’t come through. Try again, or head back to the front page.";
 
   return (
     <div className={PAGE_PAD}>
@@ -79,8 +123,7 @@ export function OAuthCallbackView() {
               We couldn’t finish signing you in
             </h1>
             <p className="mt-3 max-w-[55ch] leading-relaxed text-ink/90">
-              {callbackError ??
-                "The sign-in didn’t come through. Try again, or head back to the front page."}
+              {errorMessage}
             </p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Link

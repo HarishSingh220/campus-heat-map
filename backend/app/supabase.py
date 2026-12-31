@@ -143,6 +143,38 @@ class SupabaseClient:
         return self._request("DELETE", path, params=params, headers=headers)
 
 
+def get_admin_client() -> SupabaseClient:
+    """Return a service-role PostgREST client for admin RPCs (cached on g).
+
+    This client never uses the caller's access token. It is built with the
+    server-only secret key and is only used for service-role RPCs.
+    """
+    existing = g.get("_supabase_admin_client")
+    if existing is not None:
+        return existing
+
+    secret_key = (current_app.config.get("SUPABASE_SECRET_KEY") or "").strip()
+    factory = current_app.config.get("SUPABASE_ADMIN_CLIENT_FACTORY")
+    if callable(factory):
+        client = factory(secret_key or "service-role")
+    else:
+        supabase_url = (current_app.config.get("SUPABASE_URL") or "").rstrip("/")
+        if not supabase_url or not secret_key:
+            raise ApiError(
+                "admin_not_configured", "Admin access is not configured.", 503
+            )
+        try:
+            timeout = float(current_app.config.get("SUPABASE_TIMEOUT", 10))
+        except (TypeError, ValueError):
+            timeout = 10.0
+        client = SupabaseClient(
+            supabase_url, secret_key, secret_key, timeout=timeout
+        )
+
+    g._supabase_admin_client = client
+    return client
+
+
 def get_client() -> SupabaseClient:
     """Return this request's PostgREST client (cached on g)."""
     existing = g.get("_supabase_client")
@@ -176,9 +208,10 @@ def get_client() -> SupabaseClient:
 
 
 def close_client() -> None:
-    client = g.pop("_supabase_client", None)
-    if client is not None and hasattr(client, "close"):
-        try:
-            client.close()
-        except Exception:
-            pass
+    for key in ("_supabase_client", "_supabase_admin_client"):
+        client = g.pop(key, None)
+        if client is not None and hasattr(client, "close"):
+            try:
+                client.close()
+            except Exception:
+                pass
