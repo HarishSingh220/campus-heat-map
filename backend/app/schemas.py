@@ -1,5 +1,6 @@
 """Request validation models (pydantic v2)."""
 
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 from urllib.parse import urlparse
@@ -7,6 +8,7 @@ from urllib.parse import urlparse
 from flask import request
 from pydantic import (
     BaseModel,
+    StrictBool,
     ConfigDict,
     Field,
     ValidationError,
@@ -209,3 +211,26 @@ def validate_reaction_emoji(emoji: str) -> str:
             422,
         )
     return emoji
+
+
+class LocationSessionCreate(StrictModel):
+    duration_minutes: int = Field(default=30, ge=5, le=120)
+
+
+class LocationHeartbeat(StrictModel):
+    session_id: UUID
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    accuracy_m: float = Field(ge=0, le=10000, allow_inf_nan=False)
+    captured_at: Optional[datetime] = None
+
+    @field_validator("captured_at")
+    @classmethod
+    def _captured_at_must_have_timezone(cls, value: Optional[datetime]):
+        if value is not None and value.tzinfo is None:
+            raise ValueError("captured_at must include a timezone.")
+        return value
+
+
+class LocationPreferenceUpdate(StrictModel):
+    heatmap_opt_in: StrictBool

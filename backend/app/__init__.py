@@ -44,9 +44,9 @@ def create_app(test_config=None):
     register_error_handlers(app)
 
     app.register_blueprint(health_bp)
+    app.register_blueprint(location_bp)
     app.register_blueprint(me_bp)
     app.register_blueprint(forum_bp)
-    app.register_blueprint(location_bp)
 
     @app.teardown_appcontext
     def _teardown_supabase_client(exc):
