@@ -61,10 +61,10 @@ import type {
   UserResponse,
 } from "@/lib/types";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000").replace(
-  /\/+$/,
-  "",
-);
+const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NODE_ENV === "development" ? "http://localhost:5000" : "")
+).replace(/\/+$/, "");
 
 export class ApiError extends Error {
   readonly status: number;
