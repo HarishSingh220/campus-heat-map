@@ -17,7 +17,23 @@ def serialize_user(row: dict, email):
         "avatar_url": row.get("avatar_url"),
         "bio": row.get("bio"),
         "is_verified": bool(row.get("is_verified", False)),
+        "reputation": int(row.get("reputation") or 0),
         "created_at": _iso(row.get("created_at")),
+    }
+
+
+def serialize_admin_user(row: dict):
+    email = row.get("email")
+    return {
+        "id": str(row.get("id")),
+        "email": str(email) if email is not None else None,
+        "display_name": row.get("display_name"),
+        "avatar_url": row.get("avatar_url"),
+        "bio": row.get("bio"),
+        "is_verified": bool(row.get("is_verified", False)),
+        "reputation": int(row.get("reputation") or 0),
+        "created_at": _iso(row.get("created_at")),
+        "updated_at": _iso(row.get("updated_at")),
     }
 
 

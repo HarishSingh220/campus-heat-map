@@ -706,9 +706,20 @@ function ProfileDesk({ userId }: { userId: string }) {
                       </Stamp>
                     )}
                   </div>
-                  <p className="mt-2 break-all text-sm text-faded">
-                    {profile.email ?? "No email on file"}
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <p className="break-all text-sm text-faded">
+                      {profile.email ?? "No email on file"}
+                    </p>
+                    <p
+                      className="inline-flex items-center gap-2 border-2 border-ink px-2.5 py-1"
+                      aria-label={`Reputation: ${profile.reputation ?? 0}`}
+                    >
+                      <span className={FACT_LABEL}>Reputation</span>
+                      <span className="font-headline text-lg font-black leading-none tabular-nums">
+                        {profile.reputation ?? 0}
+                      </span>
+                    </p>
+                  </div>
                   <p className="mt-3 max-w-[60ch] whitespace-pre-line break-words leading-relaxed text-ink/90">
                     {profile.bio?.trim()
                       ? profile.bio

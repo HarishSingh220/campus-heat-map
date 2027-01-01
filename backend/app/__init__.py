@@ -1,8 +1,9 @@
 """Flask application factory for the Campus Heatmap API."""
 
-from flask import Flask
+from flask import Flask, request
 from flask_cors import CORS
 
+from .blueprints.admin import bp as admin_bp
 from .blueprints.forum import bp as forum_bp
 from .blueprints.health import bp as health_bp
 from .blueprints.location import bp as location_bp
@@ -34,7 +35,7 @@ def create_app(test_config=None):
             r"/api/*": {
                 "origins": [web_origin],
                 "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                "allow_headers": ["Authorization", "Content-Type"],
+                "allow_headers": ["Authorization", "Content-Type", "X-Admin-Token"],
             }
         },
         supports_credentials=False,
@@ -47,6 +48,19 @@ def create_app(test_config=None):
     app.register_blueprint(location_bp)
     app.register_blueprint(me_bp)
     app.register_blueprint(forum_bp)
+    app.register_blueprint(admin_bp)
+
+    @app.after_request
+    def _no_store_private_api(response):
+        path = request.path
+        if (
+            path.startswith("/api/admin")
+            or path == "/api/me"
+            or path.startswith("/api/me/")
+        ):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Pragma"] = "no-cache"
+        return response
 
     @app.teardown_appcontext
     def _teardown_supabase_client(exc):

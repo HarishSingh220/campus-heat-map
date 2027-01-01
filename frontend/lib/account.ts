@@ -41,22 +41,56 @@ export function accountDisplayName(user: SupabaseUser | null): string {
   return "Reader";
 }
 
+export const GOOGLE_DOMAIN_MESSAGE =
+  "Google sign-in is limited to @nsut.ac.in email addresses.";
+
+export const OAUTH_ONLY_MESSAGE =
+  "Only Google and GitHub sign-in are supported.";
+
+/**
+ * Checks a signed-in Supabase user against the sign-in rules: provider must be
+ * Google or GitHub, and Google accounts must use an @nsut.ac.in address.
+ * Returns a readable message when the session is not allowed, else null.
+ */
+export function oauthIdentityIssue(user: SupabaseUser | null): string | null {
+  if (!user) return null;
+  const appMetadata = (user.app_metadata ?? {}) as Record<string, unknown>;
+  const providers = Array.isArray(appMetadata.providers)
+    ? appMetadata.providers
+    : [];
+  const rawProvider =
+    typeof appMetadata.provider === "string" && appMetadata.provider.trim()
+      ? appMetadata.provider
+      : typeof providers[0] === "string"
+        ? providers[0]
+        : "";
+  const provider = rawProvider.trim().toLowerCase();
+
+  if (provider === "github") return null;
+  if (provider === "google") {
+    const email = (user.email ?? "").trim().toLowerCase();
+    if (/\s/.test(email)) return GOOGLE_DOMAIN_MESSAGE;
+    const at = email.indexOf("@");
+    const domain = at > 0 ? email.slice(at + 1) : "";
+    if (
+      domain === "nsut.ac.in" &&
+      email.indexOf("@", at + 1) === -1 &&
+      email.slice(0, at).length > 0
+    ) {
+      return null;
+    }
+    return GOOGLE_DOMAIN_MESSAGE;
+  }
+  return OAUTH_ONLY_MESSAGE;
+}
+
 export function authErrorMessage(message: string | undefined): string {
   const raw = (message ?? "").toLowerCase();
-  if (raw.includes("invalid login credentials")) {
-    return "That email and password don’t match our records.";
+  if (raw.includes("google_domain_not_allowed") || raw.includes("nsut.ac.in")) {
+    return GOOGLE_DOMAIN_MESSAGE;
   }
-  if (raw.includes("email not confirmed")) {
-    return "Confirm your email address first — the link is in your inbox.";
-  }
-  if (raw.includes("user already registered") || raw.includes("already registered")) {
-    return "An account with that email already exists. Try signing in instead.";
-  }
-  if (raw.includes("password") && (raw.includes("6 characters") || raw.includes("at least"))) {
-    return "That password is too short. Use at least 6 characters.";
-  }
-  if (raw.includes("unable to validate email") || raw.includes("invalid email")) {
-    return "That email address doesn’t look right.";
+  if (raw.includes("oauth_required")) {
+    return OAUTH_ONLY_MESSAGE;
   }
   if (raw.includes("rate limit") || raw.includes("too many")) {
     return "Too many attempts. Wait a moment and try again.";
@@ -73,7 +107,7 @@ export function authErrorMessage(message: string | undefined): string {
     raw.includes("provider is disabled") ||
     raw.includes("provider is not configured")
   ) {
-    return "That social sign-in isn’t switched on yet. Use your email and password instead.";
+    return "That sign-in provider isn’t switched on yet. Try the other one.";
   }
   if (
     raw.includes("access_denied") ||
@@ -83,7 +117,7 @@ export function authErrorMessage(message: string | undefined): string {
     raw.includes("user denied") ||
     raw.includes("denied access")
   ) {
-    return "Social sign-in was cancelled. Try again, or use your email and password.";
+    return "Sign-in was cancelled. Try again with Google or GitHub.";
   }
   if (
     raw.includes("bad_oauth_state") ||
@@ -114,7 +148,7 @@ export function authErrorMessage(message: string | undefined): string {
     raw.includes("identity_already_exists") ||
     raw.includes("already linked")
   ) {
-    return "We couldn’t finish that social sign-in. Try again, or use your email and password.";
+    return "We couldn’t finish that sign-in. Try again with Google or GitHub.";
   }
 
   // Never echo raw technical text back to readers.
