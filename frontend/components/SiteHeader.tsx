@@ -63,34 +63,34 @@ export function SiteHeader() {
   }, []);
 
   // Thin stamp-red reading progress rule driven by scroll position.
-  useEffect(() => {
-    const bar = progressRef.current;
-    if (!bar) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      gsap.set(bar, { scaleX: 0 });
-      return;
-    }
+  // useEffect(() => {
+  //   const bar = progressRef.current;
+  //   if (!bar) return;
+  //   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  //     gsap.set(bar, { scaleX: 0 });
+  //     return;
+  //   }
 
-    const tween = gsap.fromTo(
-      bar,
-      { scaleX: 0 },
-      {
-        scaleX: 1,
-        ease: "none",
-        scrollTrigger: {
-          trigger: document.documentElement,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.2,
-        },
-      },
-    );
+  //   const tween = gsap.fromTo(
+  //     bar,
+  //     { scaleX: 0 },
+  //     {
+  //       scaleX: 1,
+  //       ease: "none",
+  //       scrollTrigger: {
+  //         trigger: document.documentElement,
+  //         start: "top top",
+  //         end: "bottom bottom",
+  //         scrub: 0.2,
+  //       },
+  //     },
+  //   );
 
-    return () => {
-      tween.scrollTrigger?.kill();
-      tween.kill();
-    };
-  }, [pathname]);
+  //   return () => {
+  //     tween.scrollTrigger?.kill();
+  //     tween.kill();
+  //   };
+  // }, [pathname]);
 
   // Focus trap, Escape key close, scroll lock, and focus restoration.
   useEffect(() => {
@@ -182,7 +182,7 @@ export function SiteHeader() {
 
           {/* Right actions: subtle auth link + always-visible hamburger */}
           <div className="flex shrink-0 items-center gap-3">
-            {loading ? null : user ? (
+            {/* {loading ? null : user ? (
               <Link
                 href="/profile"
                 className="hidden min-h-11 items-center font-body text-sm font-bold text-ink underline-offset-4 hover:text-stamp hover:underline sm:inline-flex"
@@ -196,7 +196,7 @@ export function SiteHeader() {
               >
                 Sign in
               </Link>
-            )}
+            )} */}
 
             <button
               ref={triggerRef}
@@ -205,9 +205,9 @@ export function SiteHeader() {
               aria-label="Open navigation menu"
               aria-expanded={menuOpen}
               aria-controls="site-nav-drawer"
-              className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap border-2 border-ink bg-newsprint px-3.5 py-1.5 font-body text-xs font-bold uppercase text-ink transition-colors duration-150 hover:bg-ink hover:text-newsprint"
+              className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap border-2 border-ink bg-newsprint px-2.5  font-body text-xs font-bold uppercase text-ink transition-colors duration-150 hover:bg-ink hover:text-newsprint"
             >
-              <span>Menu</span>
+              {/* <span>Menu</span> */}
               <span className="flex w-5 flex-col gap-1" aria-hidden="true">
                 <span className="h-[2px] w-full bg-current transition-transform duration-150 ease-out group-hover:-translate-y-px" />
                 <span className="h-[2px] w-full bg-current transition-opacity duration-150 ease-out group-hover:opacity-60" />
