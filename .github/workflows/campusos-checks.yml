@@ -134,8 +134,8 @@ jobs:
           END;
           $$;
           SQL
-          npx --yes supabase@3.8.0
-            --workdir /tmp/campus-heat-map-ci
-            db query
-            --file /tmp/assert-location-schema.sql
+          npx --yes supabase@3.8.0 \
+            --workdir /tmp/campus-heat-map-ci \
+            db query \
+            --file /tmp/assert-location-schema.sql \
             --output table
