@@ -1,9 +1,9 @@
 begin;
 select plan(12);
-insert into auth.users (id, email)
+insert into auth.users (id, email, raw_app_meta_data)
 values
-  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'location-owner@example.test'),
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'location-other@example.test')
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'location-owner@example.test', '{"provider":"github","providers":["github"]}'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'location-other@example.test', '{"provider":"github","providers":["github"]}')
 on conflict (id) do nothing;
 
 set local role authenticated;

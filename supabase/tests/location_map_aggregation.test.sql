@@ -1,10 +1,10 @@
 begin;
 select plan(20);
 
-insert into auth.users (id, email)
+insert into auth.users (id, email, raw_app_meta_data)
 values
-  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'map-owner@example.test'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'map-other@example.test')
+  ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'map-owner@example.test', '{"provider":"github","providers":["github"]}'),
+  ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'map-other@example.test', '{"provider":"github","providers":["github"]}')
 on conflict (id) do nothing;
 
 set local role authenticated;

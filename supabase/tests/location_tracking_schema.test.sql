@@ -24,7 +24,7 @@ select ok(
   'signed-in clients can execute the aggregate-only map RPC'
 );
 select ok(
-  (select p.proallargnames::text = '{tile_x,tile_z,people_count}'
+  (select p.proargnames::text = '{tile_x,tile_z,people_count}'
    from pg_proc p
    where p.oid = 'public.location_map_counts()'::regprocedure),
   'the map RPC returns only tile indices and an aggregate count'
