@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { NotificationBell } from "@/components/NotificationBell";
 import { useSmoothScroll } from "@/components/SmoothScrollProvider";
 import { accountDisplayName } from "@/lib/account";
 import { formatEditionDate } from "@/lib/format";
@@ -27,6 +28,8 @@ const DRAWER_ITEMS = [
   { href: "/peers", label: "Peers", note: "Friends on the map" },
   { href: "/forum", label: "Forum", note: "Verified notices & threads" },
   { href: "/societies", label: "Societies", note: "Clubs, societies & their events" },
+  { href: "/saved", label: "Saved Events", note: "Events you bookmarked" },
+  { href: "/notifications", label: "Notifications", note: "Reminders & society news" },
   { href: "/profile", label: "Profile", note: "Settings & reactions" },
 ] as const;
 
@@ -183,6 +186,7 @@ export function SiteHeader() {
 
           {/* Right actions: subtle auth link + always-visible hamburger */}
           <div className="flex shrink-0 items-center gap-3">
+            <NotificationBell />
             {loading ? null : user ? (
               <Link
                 href="/profile"

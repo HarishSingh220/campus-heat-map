@@ -160,17 +160,70 @@ def serialize_society_ref(embedded):
     }
 
 
+def default_wave2():
+    return {
+        "cover_image_url": None,
+        "media": [],
+        "saved_by_me": False,
+        "save_count": 0,
+        "cohosts": [],
+        "checked_in": False,
+        "checkin_count": 0,
+        "feedback_summary": {"average_rating": None, "rating_count": 0},
+        "my_feedback": None,
+        "series": None,
+    }
+
+
+def _int_or_zero(value) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _optional_rating(value):
+    if value is None:
+        return None
+    try:
+        return round(float(value), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def serialize_event_media(row: dict, url=None):
+    return {
+        "id": str(row.get("id")),
+        "url": url,
+        "is_cover": bool(row.get("is_cover", False)),
+        "position": _int_or_zero(row.get("position")),
+        "created_at": _iso(row.get("created_at")),
+    }
+
+
 def serialize_topic(
     row: dict,
     reaction_rows=None,
     *,
     rsvp=None,
     permissions=None,
+    wave2=None,
 ):
     summaries, my_reactions = summarize_reactions(
         reaction_rows or [], row.get("id")
     )
     perms = permissions if isinstance(permissions, dict) else {}
+    extra = default_wave2()
+    if isinstance(wave2, dict):
+        extra.update(wave2)
+    series_id = row.get("series_id")
+    series = extra.get("series")
+    if series is None and series_id is not None:
+        series = {
+            "id": str(series_id),
+            "index": _int_or_zero(row.get("series_index")),
+        }
+    feedback_summary = extra.get("feedback_summary") or {}
     return {
         "id": str(row.get("id")),
         "event_name": row.get("event_name"),
@@ -206,14 +259,37 @@ def serialize_topic(
         "reaction_count": sum(item["count"] for item in summaries),
         "reactions": summaries,
         "my_reactions": my_reactions,
+        "cover_image_url": extra.get("cover_image_url"),
+        "media": list(extra.get("media") or []),
+        "saved_by_me": bool(extra.get("saved_by_me", False)),
+        "save_count": _int_or_zero(extra.get("save_count")),
+        "cohosts": list(extra.get("cohosts") or []),
+        "checked_in": bool(extra.get("checked_in", False)),
+        "checkin_count": _int_or_zero(extra.get("checkin_count")),
+        "feedback_summary": {
+            "average_rating": _optional_rating(feedback_summary.get("average_rating")),
+            "rating_count": _int_or_zero(feedback_summary.get("rating_count")),
+        },
+        "my_feedback": extra.get("my_feedback"),
+        "series": series,
     }
 
 
 def serialize_topic_with_reacted_at(
-    row: dict, reacted_at, reaction_rows=None, *, rsvp=None, permissions=None
+    row: dict,
+    reacted_at,
+    reaction_rows=None,
+    *,
+    rsvp=None,
+    permissions=None,
+    wave2=None,
 ):
     topic = serialize_topic(
-        row, reaction_rows, rsvp=rsvp, permissions=permissions
+        row,
+        reaction_rows,
+        rsvp=rsvp,
+        permissions=permissions,
+        wave2=wave2,
     )
     topic["reacted_at"] = _iso(reacted_at)
     return topic

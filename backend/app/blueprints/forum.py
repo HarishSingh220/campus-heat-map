@@ -1,13 +1,14 @@
 """Campus events forum endpoints."""
 
+import uuid
 from datetime import datetime, timedelta, timezone
-from zoneinfo import ZoneInfo
 
 from flask import Blueprint, Response, g, jsonify
 
 from ..auth import require_user
 from ..errors import ApiError
 from ..extensions import WRITE_RATE_LIMIT, limiter
+from ..ics import build_event_calendar
 from ..reactions import fetch_reaction_summaries
 from ..schemas import (
     CommentCreate,
@@ -30,6 +31,7 @@ from ..topics import (
     MANAGER_ROLES,
     TOPIC_SELECT,
     enrich_and_serialize_topics,
+    fetch_cohosts,
     fetch_manager_roles,
     parse_iso_datetime,
     to_utc_iso,
@@ -208,23 +210,71 @@ def create_topic():
         "capacity": body.capacity,
         "waitlist_enabled": body.waitlist_enabled,
     }
-    inserted = client.post(
-        "/forum_topics",
-        payload,
-        headers={"Prefer": "return=representation"},
-    )
-    created_row = _first_row(inserted)
-    if created_row is None or created_row.get("id") is None:
+
+    recurrence = body.recurrence
+    if recurrence is not None and body.society_id is None:
+        raise ApiError(
+            "validation_error",
+            "recurrence: recurrence is only allowed for society events.",
+            422,
+        )
+
+    if recurrence is not None:
+        series_id = str(uuid.uuid4())
+        payloads = []
+        for index in range(recurrence.count):
+            occurrence = dict(payload)
+            occurrence["starts_at"] = to_utc_iso(
+                body.starts_at + timedelta(days=7 * index)
+            )
+            occurrence["ends_at"] = to_utc_iso(
+                body.ends_at + timedelta(days=7 * index)
+            )
+            occurrence["series_id"] = series_id
+            occurrence["series_index"] = index
+            payloads.append(occurrence)
+        inserted = client.post(
+            "/forum_topics",
+            payloads,
+            headers={"Prefer": "return=representation"},
+        )
+        created_rows = (
+            [row for row in inserted if isinstance(row, dict)]
+            if isinstance(inserted, list)
+            else ([inserted] if isinstance(inserted, dict) else [])
+        )
+        created_rows.sort(
+            key=lambda row: (
+                int(row.get("series_index") or 0),
+                str(row.get("id")),
+            )
+        )
+    else:
+        inserted = client.post(
+            "/forum_topics",
+            payload,
+            headers={"Prefer": "return=representation"},
+        )
+        created_row = _first_row(inserted)
+        created_rows = [created_row] if created_row is not None else []
+
+    if not created_rows or any(row.get("id") is None for row in created_rows):
         raise ApiError("internal_error", "An unexpected error occurred.", 500)
 
+    ids = ",".join(str(row["id"]) for row in created_rows)
     fetched = client.get(
         "/forum_topics",
-        params={"id": f"eq.{created_row['id']}", "select": TOPIC_SELECT},
+        params={"id": f"in.({ids})", "select": TOPIC_SELECT},
     )
-    topic_row = _first_row(fetched)
-    if topic_row is None:
+    topic_rows = [
+        row for row in (fetched if isinstance(fetched, list) else []) if isinstance(row, dict)
+    ]
+    order = {str(row["id"]): index for index, row in enumerate(created_rows)}
+    topic_rows.sort(key=lambda row: order.get(str(row.get("id")), 0))
+    if not topic_rows:
         raise ApiError("internal_error", "An unexpected error occurred.", 500)
-    return jsonify({"topic": _serialize_one_topic(client, topic_row)}), 201
+    serialized = enrich_and_serialize_topics(client, topic_rows, g.user_id)
+    return jsonify({"topic": serialized[0], "series": serialized}), 201
 
 
 @bp.get("/api/forum/topics/<uuid:id>")
@@ -238,6 +288,12 @@ def get_topic(id):
     topic_row = _first_row(rows)
     if topic_row is None:
         raise ApiError("not_found", "Topic not found.", 404)
+
+    try:
+        client.post("/rpc/record_topic_view", {"p_topic_id": str(id)})
+    except Exception:
+        # View counts are best-effort and must never block reading a topic.
+        pass
 
     comments = client.get(
         "/forum_comments",
@@ -281,7 +337,20 @@ def update_topic(id):
             raise ApiError("forbidden", "You can only edit your own topics.", 403)
     else:
         manager_roles = fetch_manager_roles(client, g.user_id)
-        if manager_roles.get(str(existing_sid).lower()) not in MANAGER_ROLES:
+        is_primary_manager = (
+            manager_roles.get(str(existing_sid).lower()) in MANAGER_ROLES
+        )
+        cohost_ids = [
+            ref.get("id")
+            for ref in fetch_cohosts(client, [existing.get("id")]).get(
+                str(existing.get("id")).lower(), []
+            )
+        ]
+        is_cohost_manager = any(
+            manager_roles.get(str(cohost_id).lower()) in MANAGER_ROLES
+            for cohost_id in cohost_ids
+        )
+        if not is_primary_manager and not is_cohost_manager:
             raise ApiError(
                 "forbidden",
                 "Only society owners and editors can edit this topic.",
@@ -598,6 +667,9 @@ def list_attendees(id):
         created_at = row.get("created_at")
         if hasattr(created_at, "isoformat"):
             created_at = created_at.isoformat()
+        checked_in_at = row.get("checked_in_at")
+        if hasattr(checked_in_at, "isoformat"):
+            checked_in_at = checked_in_at.isoformat()
         items.append(
             {
                 "user": {
@@ -608,70 +680,12 @@ def list_attendees(id):
                 },
                 "status": row.get("status"),
                 "waitlisted": bool(row.get("waitlisted", False)),
+                "checked_in": bool(row.get("checked_in", False)),
+                "checked_in_at": checked_in_at,
                 "created_at": created_at,
             }
         )
     return jsonify({"items": items, "total": len(items)})
-
-
-def _ics_escape(value) -> str:
-    text = "" if value is None else str(value)
-    text = text.replace("\\", "\\\\")
-    text = text.replace(";", "\\;")
-    text = text.replace(",", "\\,")
-    text = text.replace("\r\n", "\\n").replace("\r", "\\n").replace("\n", "\\n")
-    return text
-
-
-def _ics_utc(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-
-
-def _build_calendar(row, now=None) -> str:
-    now = now or datetime.now(timezone.utc)
-    starts = parse_iso_datetime(row.get("starts_at")) or now
-    ends = parse_iso_datetime(row.get("ends_at")) or starts
-    tz_name = row.get("timezone") or "Asia/Kolkata"
-    try:
-        tz = ZoneInfo(tz_name)
-    except Exception:
-        tz = timezone.utc
-    all_day = bool(row.get("all_day", False))
-    if all_day:
-        start_local = starts.astimezone(tz)
-        end_local = ends.astimezone(tz)
-        start_date = start_local.date()
-        end_date = max(
-            end_local.date() + timedelta(days=1),
-            start_date + timedelta(days=1),
-        )
-        dtstart = (
-            f"DTSTART;VALUE=DATE:{start_date.strftime('%Y%m%d')}"
-        )
-        dtend = f"DTEND;VALUE=DATE:{end_date.strftime('%Y%m%d')}"
-    else:
-        dtstart = f"DTSTART:{_ics_utc(starts)}"
-        dtend = f"DTEND:{_ics_utc(ends)}"
-    lines = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//Campus Heatmap//Events//EN",
-        "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH",
-        "BEGIN:VEVENT",
-        f"UID:{row.get('id')}@campus-heatmap",
-        f"DTSTAMP:{_ics_utc(now)}",
-        dtstart,
-        dtend,
-        f"SUMMARY:{_ics_escape(row.get('event_name'))}",
-        f"DESCRIPTION:{_ics_escape(row.get('description'))}",
-        f"LOCATION:{_ics_escape(row.get('location_name'))}",
-    ]
-    status = row.get("status") or "published"
-    if status == "cancelled":
-        lines.append("STATUS:CANCELLED")
-    lines.extend(["END:VEVENT", "END:VCALENDAR"])
-    return "\r\n".join(lines) + "\r\n"
 
 
 @bp.get("/api/forum/topics/<uuid:id>/calendar.ics")
@@ -685,7 +699,7 @@ def topic_calendar(id):
     row = _first_row(rows)
     if row is None:
         raise ApiError("not_found", "Topic not found.", 404)
-    body = _build_calendar(row)
+    body = build_event_calendar(row)
     response = Response(body, status=200, content_type="text/calendar; charset=utf-8")
     response.headers["Content-Disposition"] = f'attachment; filename="event-{id}.ics"'
     response.headers["Cache-Control"] = "private, no-store"

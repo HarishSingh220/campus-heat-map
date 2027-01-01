@@ -11,6 +11,7 @@ from tests.fakes import (
     ADMIN_TEST_PASSWORD,
     FakeClient,
     FakeDB,
+    FakeStorageClient,
     fake_verify_token,
 )
 
@@ -34,6 +35,7 @@ def app(db):
         "VERIFY_TOKEN": fake_verify_token,
         "SUPABASE_CLIENT_FACTORY": lambda token: FakeClient(db, token),
         "SUPABASE_ADMIN_CLIENT_FACTORY": lambda token: FakeClient(db, token),
+        "SUPABASE_STORAGE_FACTORY": lambda token: FakeStorageClient(db, token),
         "ADMIN_EMAILS": ADMIN_TEST_EMAIL,
         "ADMIN_PASSWORD_HASH": ADMIN_PASSWORD_HASH,
         "ADMIN_SESSION_SECRET": ADMIN_SESSION_SECRET,

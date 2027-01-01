@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import { Avatar } from "@/components/Avatar";
 import { DeleteControl } from "@/components/DeleteControl";
 import { EventDateBlock } from "@/components/EventDateBlock";
 import { ReactionBar } from "@/components/ReactionBar";
+import { SaveButton } from "@/components/SaveButton";
 import { Stamp } from "@/components/Stamp";
 import { TopicStatusStamp } from "@/components/TopicStatusStamp";
 import { VerifiedSeal } from "@/components/VerifiedSeal";
@@ -26,6 +28,10 @@ interface TopicCardProps {
   authLoading: boolean;
   onReactionsChange: (topicId: string, reactions: ReactionSummary[]) => void;
   onDeleted: (topicId: string) => void;
+  onSaveChange?: (
+    topicId: string,
+    next: { saved: boolean; save_count: number },
+  ) => void;
 }
 
 /** A forum notice set like a newspaper article with a reactions rail. */
@@ -36,6 +42,7 @@ export function TopicCard({
   authLoading,
   onReactionsChange,
   onDeleted,
+  onSaveChange,
 }: TopicCardProps) {
   const isOwn = currentUserId !== null && currentUserId === topic.author.id;
   const canDelete = topic.permissions?.can_delete ?? isOwn;
@@ -49,6 +56,19 @@ export function TopicCard({
   const status = topic.status ?? "published";
   const rsvp = topic.rsvp;
   const societyRef = topic.society_ref ?? null;
+  const [saveOverride, setSaveOverride] = useState<{
+    topicId: string;
+    saved: boolean;
+    save_count: number;
+  } | null>(null);
+  const savedByMe =
+    saveOverride && saveOverride.topicId === topic.id
+      ? saveOverride.saved
+      : topic.saved_by_me;
+  const saveCount =
+    saveOverride && saveOverride.topicId === topic.id
+      ? saveOverride.save_count
+      : topic.save_count;
 
   return (
     <article className="border-b border-ink/50 py-6 first:pt-5">
@@ -105,6 +125,24 @@ export function TopicCard({
               </h2>
             </div>
           </div>
+
+          {topic.cover_image_url ? (
+            <Link
+              href={detailPath}
+              className="mt-3 block border-2 border-ink bg-newsprint-dim"
+            >
+              {/* Signed storage URLs rotate, so next/image can't be configured ahead of time. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={topic.cover_image_url}
+                alt={`${topic.event_name} cover photo`}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="max-h-64 w-full object-cover"
+              />
+            </Link>
+          ) : null}
 
           {status === "cancelled" && topic.cancelled_reason ? (
             <p className="mt-3 border-l-4 border-stamp pl-3 text-sm font-bold leading-snug text-stamp">
@@ -241,6 +279,22 @@ export function TopicCard({
         </div>
 
         <aside className="flex min-w-0 flex-col gap-3 lg:border-l lg:border-ink/30 lg:pl-6">
+          <SaveButton
+            topicId={topic.id}
+            saved={savedByMe}
+            saveCount={saveCount}
+            signedIn={currentUserId !== null && !authLoading}
+            nextPath={detailPath}
+            size="sm"
+            onChange={(next) => {
+              setSaveOverride({
+                topicId: topic.id,
+                saved: next.saved,
+                save_count: next.save_count,
+              });
+              onSaveChange?.(topic.id, next);
+            }}
+          />
           <p className={FACT_LABEL}>Reactions</p>
           <ReactionBar
             variant="compact"

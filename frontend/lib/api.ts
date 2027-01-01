@@ -19,13 +19,22 @@ import type {
   AdminUsersResponse,
   ApiErrorEnvelope,
   AttendeesResponse,
+  CheckinCodeResponse,
+  CheckinResponse,
+  CoHostsResponse,
   Comment,
   CommentResponse,
   CreateAdminSocietyInput,
   CreateCommentInput,
   CreateTopicInput,
+  CreateTopicResponse,
+  EventMedia,
+  FeedbackListResponse,
+  FeedbackResponse,
   FollowSocietyResponse,
   HealthResponse,
+  MediaResponse,
+  NotificationsResponse,
   PageParams,
   ReactedTopicsResponse,
   ReactionSummary,
@@ -33,8 +42,11 @@ import type {
   RsvpResponse,
   RsvpStatus,
   RsvpSummary,
+  SocietyAnalytics,
+  SocietyAnalyticsResponse,
   SocietyClaimResponse,
   SocietyDetailResponse,
+  SocietyRef,
   SocietiesResponse,
   Topic,
   TopicDetailResponse,
@@ -142,8 +154,11 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers["X-Admin-Token"] = adminToken;
   }
 
-  let payload: string | undefined;
-  if (body !== undefined) {
+  let payload: FormData | string | undefined;
+  if (body instanceof FormData) {
+    // Let the browser set the multipart boundary on Content-Type.
+    payload = body;
+  } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
   }
@@ -437,13 +452,12 @@ export async function claimSociety(
 export async function createTopic(
   input: CreateTopicInput,
   signal?: AbortSignal,
-): Promise<Topic> {
-  const response = await request<TopicResponse>("/api/forum/topics", {
+): Promise<CreateTopicResponse> {
+  return request<CreateTopicResponse>("/api/forum/topics", {
     method: "POST",
     body: input,
     signal,
   });
-  return response.topic;
 }
 
 export async function getTopic(
@@ -638,4 +652,271 @@ export async function updateAdminEvent(
     { method: "PATCH", body: patch, adminToken },
   );
   return response.topic;
+}
+
+/* --------------------------------------------------------------------------
+   Wave 2 — saves, notifications, media, check-in, feedback, co-hosts,
+   society analytics and downloads
+   -------------------------------------------------------------------------- */
+
+export async function setEventSave(
+  topicId: string,
+  saved: boolean,
+): Promise<{ saved: boolean; save_count: number }> {
+  return request<{ saved: boolean; save_count: number }>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/save`,
+    { method: "PUT", body: { saved } },
+  );
+}
+
+export async function getSavedEvents(
+  params: PageParams = {},
+  signal?: AbortSignal,
+): Promise<TopicsResponse> {
+  return request<TopicsResponse>(`/api/me/saved-events${pageQuery(params)}`, {
+    signal,
+  });
+}
+
+export async function getNotifications(
+  params: PageParams = {},
+  signal?: AbortSignal,
+): Promise<NotificationsResponse> {
+  return request<NotificationsResponse>(
+    `/api/me/notifications${pageQuery(params)}`,
+    { signal },
+  );
+}
+
+export async function markNotificationsRead(input: {
+  ids?: string[];
+  all?: boolean;
+}): Promise<{ unread_count: number }> {
+  return request<{ unread_count: number }>("/api/me/notifications/read", {
+    method: "POST",
+    body: input,
+  });
+}
+
+export async function uploadTopicMedia(
+  topicId: string,
+  file: File,
+  isCover = false,
+): Promise<EventMedia> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("is_cover", isCover ? "true" : "false");
+  const response = await request<MediaResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/media`,
+    { method: "POST", body: form },
+  );
+  return response.media;
+}
+
+export async function updateTopicMedia(
+  topicId: string,
+  mediaId: string,
+  isCover: boolean,
+): Promise<EventMedia> {
+  const response = await request<MediaResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/media/${encodeURIComponent(mediaId)}`,
+    { method: "PATCH", body: { is_cover: isCover } },
+  );
+  return response.media;
+}
+
+export async function deleteTopicMedia(
+  topicId: string,
+  mediaId: string,
+): Promise<void> {
+  await request<void>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/media/${encodeURIComponent(mediaId)}`,
+    { method: "DELETE" },
+  );
+}
+
+function checkinCodeFrom(response: CheckinCodeResponse): string | null {
+  const code = response.checkin_code?.code;
+  return typeof code === "string" && code.length > 0 ? code : null;
+}
+
+export async function getCheckinCode(topicId: string): Promise<string | null> {
+  const response = await request<CheckinCodeResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/checkin-code`,
+  );
+  return checkinCodeFrom(response);
+}
+
+export async function rotateCheckinCode(topicId: string): Promise<string | null> {
+  const response = await request<CheckinCodeResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/checkin-code`,
+    { method: "POST" },
+  );
+  return checkinCodeFrom(response);
+}
+
+export async function checkInToEvent(
+  topicId: string,
+  code: string,
+): Promise<CheckinResponse["checkin"]> {
+  const response = await request<CheckinResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/checkin`,
+    { method: "POST", body: { code } },
+  );
+  return response.checkin;
+}
+
+export async function submitEventFeedback(
+  topicId: string,
+  input: { rating: number; comment?: string | null },
+): Promise<FeedbackResponse> {
+  return request<FeedbackResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/feedback`,
+    { method: "PUT", body: input },
+  );
+}
+
+export async function getEventFeedback(
+  topicId: string,
+): Promise<FeedbackListResponse> {
+  return request<FeedbackListResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/feedback`,
+  );
+}
+
+export async function addCohost(
+  topicId: string,
+  societySlug: string,
+): Promise<SocietyRef[]> {
+  const response = await request<CoHostsResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/cohosts`,
+    { method: "POST", body: { society_slug: societySlug } },
+  );
+  return response.cohosts;
+}
+
+export async function removeCohost(
+  topicId: string,
+  slug: string,
+): Promise<SocietyRef[]> {
+  const response = await request<CoHostsResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/cohosts/${encodeURIComponent(slug)}`,
+    { method: "DELETE" },
+  );
+  return response.cohosts;
+}
+
+export async function getSocietyAnalytics(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<SocietyAnalytics> {
+  const response = await request<SocietyAnalyticsResponse>(
+    `/api/societies/${encodeURIComponent(slug)}/analytics`,
+    { signal },
+  );
+  return response.analytics;
+}
+
+function sanitizeDownloadFilename(raw: string, fallback: string): string {
+  const cleaned = raw
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
+    .replace(/^\.+/, "")
+    .trim();
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
+function downloadFilenameFromDisposition(
+  header: string | null,
+  fallback: string,
+): string {
+  if (!header) return fallback;
+  const utf8Match = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(header);
+  const plainMatch = /filename\s*=\s*"?([^";]+)"?/i.exec(header);
+  const raw = utf8Match?.[1] ?? plainMatch?.[1] ?? "";
+  if (!raw) return fallback;
+  try {
+    return sanitizeDownloadFilename(decodeURIComponent(raw.trim()), fallback);
+  } catch {
+    return sanitizeDownloadFilename(raw.trim(), fallback);
+  }
+}
+
+/** Authenticated file download; hands the blob to the browser and returns the filename. */
+async function downloadAuthenticatedFile(
+  path: string,
+  accept: string,
+  fallbackFilename: string,
+): Promise<string> {
+  const headers: Record<string, string> = {
+    Accept: accept,
+    ...(await getAuthorizationHeaders()),
+  };
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, { headers, cache: "no-store" });
+  } catch {
+    throw new ApiError(
+      0,
+      "network_error",
+      "Could not reach the server. Check your connection and try again.",
+    );
+  }
+  if (!response.ok) {
+    const raw = await response.text().catch(() => "");
+    let envelope: Partial<ApiErrorEnvelope> | null = null;
+    if (raw.length > 0) {
+      try {
+        envelope = JSON.parse(raw) as Partial<ApiErrorEnvelope>;
+      } catch {
+        envelope = null;
+      }
+    }
+    const code =
+      typeof envelope?.error?.code === "string" && envelope.error.code.length > 0
+        ? envelope.error.code
+        : `http_${response.status}`;
+    const message =
+      typeof envelope?.error?.message === "string" &&
+      envelope.error.message.length > 0
+        ? envelope.error.message
+        : fallbackMessage(response.status);
+    throw new ApiError(response.status, code, message);
+  }
+  const blob = await response.blob();
+  const filename = downloadFilenameFromDisposition(
+    response.headers.get("Content-Disposition"),
+    fallbackFilename,
+  );
+  const url = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.rel = "noopener";
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return filename;
+}
+
+export async function downloadSocietyAnalyticsCsv(
+  slug: string,
+): Promise<string> {
+  return downloadAuthenticatedFile(
+    `/api/societies/${encodeURIComponent(slug)}/analytics.csv`,
+    "text/csv",
+    `${slug}-analytics.csv`,
+  );
+}
+
+export async function downloadSocietyIcs(slug: string): Promise<string> {
+  return downloadAuthenticatedFile(
+    `/api/societies/${encodeURIComponent(slug)}/calendar.ics`,
+    "text/calendar",
+    `${slug}.ics`,
+  );
 }

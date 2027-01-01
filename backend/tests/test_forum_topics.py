@@ -42,6 +42,16 @@ TOPIC_KEYS = {
     "reaction_count",
     "reactions",
     "my_reactions",
+    "cover_image_url",
+    "media",
+    "saved_by_me",
+    "save_count",
+    "cohosts",
+    "checked_in",
+    "checkin_count",
+    "feedback_summary",
+    "my_feedback",
+    "series",
 }
 AUTHOR_KEYS = {"id", "display_name", "avatar_url", "is_verified"}
 
@@ -182,7 +192,9 @@ def test_create_topic_success_as_verified_user(client, db):
         ),
     )
     assert response.status_code == 201
-    topic = response.get_json()["topic"]
+    body = response.get_json()
+    topic = body["topic"]
+    assert body["series"] == [topic]
     assert set(topic.keys()) == TOPIC_KEYS
     assert topic["event_name"] == "Hack Night"
     assert topic["description"] == "Build something fun"

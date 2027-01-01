@@ -60,8 +60,13 @@ import { useCurrentPath } from "@/lib/use-current-path";
 import type { Comment, ReactionSummary, RsvpSummary, Topic } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-warning";
 
+import { EventGallery } from "@/components/EventGallery";
+import { SaveButton } from "@/components/SaveButton";
+
 import { AttendeeList } from "./AttendeeList";
 import { CalendarDownload } from "./CalendarDownload";
+import { CheckinPanel } from "./CheckinPanel";
+import { FeedbackPanel } from "./FeedbackPanel";
 import { OrganizerPanel } from "./OrganizerPanel";
 import { RsvpPanel } from "./RsvpPanel";
 
@@ -397,6 +402,63 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
     );
   }, []);
 
+  const handleSaveChange = useCallback(
+    (next: { saved: boolean; save_count: number }) => {
+      setState((previous) =>
+        previous.topic
+          ? {
+              ...previous,
+              topic: {
+                ...previous.topic,
+                saved_by_me: next.saved,
+                save_count: next.save_count,
+              },
+            }
+          : previous,
+      );
+    },
+    [],
+  );
+
+  const handleCheckedIn = useCallback((alreadyCheckedIn: boolean) => {
+    setState((previous) =>
+      previous.topic
+        ? {
+            ...previous,
+            topic: {
+              ...previous.topic,
+              checked_in: true,
+              checkin_count:
+                alreadyCheckedIn || previous.topic.checked_in
+                  ? previous.topic.checkin_count
+                  : previous.topic.checkin_count + 1,
+            },
+          }
+        : previous,
+    );
+  }, []);
+
+  const handleFeedbackSaved = useCallback(
+    (next: {
+      my_feedback: NonNullable<Topic["my_feedback"]>;
+      feedback_summary: Topic["feedback_summary"];
+    }) => {
+      setState((previous) =>
+        previous.topic
+          ? {
+              ...previous,
+              topic: {
+                ...previous.topic,
+                my_feedback: next.my_feedback,
+                feedback_summary: next.feedback_summary,
+              },
+            }
+          : previous,
+      );
+    },
+    [],
+  );
+
   const handleTopicChange = useCallback((updated: Topic) => {
     setState((previous) => ({ ...previous, topic: updated }));
   }, []);
@@ -550,7 +612,36 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
               Filed {formatDateTime(topic.created_at)}
             </time>
             <TopicStatusStamp status={status} size="sm" tilt="right" />
+            {topic.series ? (
+              <Stamp tone="faded" size="sm">
+                Series · part {topic.series.index + 1}
+              </Stamp>
+            ) : null}
           </div>
+
+          {topic.cohosts && topic.cohosts.length > 0 ? (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <span className="font-body text-[0.68rem] font-bold uppercase tracking-[0.16em] text-faded">
+                Co-hosted with
+              </span>
+              {topic.cohosts.map((ref, index) => (
+                <span key={ref.id} className="inline-flex items-center gap-1">
+                  {index > 0 ? (
+                    <span aria-hidden="true" className="text-faded">
+                      ,
+                    </span>
+                  ) : null}
+                  <Link
+                    href={`/societies/${encodeURIComponent(ref.slug)}`}
+                    className={`font-bold ${LINK_UNDERLINE}`}
+                  >
+                    {ref.name}
+                  </Link>
+                  {ref.verified ? <VerifiedSeal /> : null}
+                </span>
+              ))}
+            </p>
+          ) : null}
 
           <div className="mt-4 flex items-start gap-4">
             <EventDateBlock
@@ -591,8 +682,26 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
               <strong className="font-bold">{topic.author.display_name}</strong>
             </span>
             {topic.author.is_verified ? <VerifiedSeal /> : null}
+            <div className="ml-auto">
+              <SaveButton
+                topicId={topic.id}
+                saved={topic.saved_by_me}
+                saveCount={topic.save_count}
+                signedIn
+                nextPath={`/forum/${encodeURIComponent(topic.id)}`}
+                size="sm"
+                onChange={handleSaveChange}
+                onUnauthorized={handleUnauthorized}
+              />
+            </div>
           </div>
         </header>
+
+        <EventGallery
+          eventName={topic.event_name}
+          coverImageUrl={topic.cover_image_url}
+          media={topic.media}
+        />
 
         {status === "cancelled" ? (
           <div
@@ -693,6 +802,18 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                 nextPath={`/forum/${encodeURIComponent(topic.id)}`}
                 onRsvpChange={handleRsvpChange}
                 onRefreshNeeded={handleRefreshNeeded}
+                onUnauthorized={handleUnauthorized}
+              />
+
+              <CheckinPanel
+                topic={topic}
+                onCheckedIn={handleCheckedIn}
+                onUnauthorized={handleUnauthorized}
+              />
+
+              <FeedbackPanel
+                topic={topic}
+                onSaved={handleFeedbackSaved}
                 onUnauthorized={handleUnauthorized}
               />
 

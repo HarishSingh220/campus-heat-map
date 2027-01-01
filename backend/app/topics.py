@@ -3,7 +3,8 @@
 from datetime import datetime, timezone
 
 from .reactions import fetch_reaction_summaries, group_reaction_summaries
-from .serializers import serialize_topic
+from .serializers import serialize_event_media, serialize_society_ref, serialize_topic
+from .storage import sign_media_paths
 
 TOPIC_SELECT = (
     "*," 
@@ -119,7 +120,7 @@ def group_rsvp_summaries(rows):
     return grouped
 
 
-def permissions_for_topic(row, user_id, manager_roles):
+def permissions_for_topic(row, user_id, manager_roles, cohost_society_ids=None):
     author_id = row.get("author_id")
     is_author = (
         author_id is not None
@@ -131,17 +132,127 @@ def permissions_for_topic(row, user_id, manager_roles):
         society_id is not None
         and manager_roles.get(str(society_id).lower()) in MANAGER_ROLES
     )
+    is_cohost_manager = any(
+        manager_roles.get(str(cohost_id).lower()) in MANAGER_ROLES
+        for cohost_id in (cohost_society_ids or [])
+    )
     if society_id is None:
         can_edit = is_author
         can_view_attendees = is_author
     else:
-        can_edit = is_manager
-        can_view_attendees = is_author or is_manager
+        can_edit = is_manager or is_cohost_manager
+        can_view_attendees = is_author or is_manager or is_cohost_manager
     return {
         "can_edit": can_edit,
         "can_delete": is_author,
         "can_view_attendees": can_view_attendees,
     }
+
+
+def fetch_save_summaries(client, topic_ids):
+    ids = _unique_ids(topic_ids)
+    if not ids:
+        return []
+    data = client.post("/rpc/event_save_summaries", {"p_topic_ids": ids})
+    return _rpc_rows(data)
+
+
+def fetch_checkin_summaries(client, topic_ids):
+    ids = _unique_ids(topic_ids)
+    if not ids:
+        return []
+    data = client.post("/rpc/event_checkin_summaries", {"p_topic_ids": ids})
+    return _rpc_rows(data)
+
+
+def fetch_feedback_summaries(client, topic_ids):
+    ids = _unique_ids(topic_ids)
+    if not ids:
+        return []
+    data = client.post("/rpc/event_feedback_summaries", {"p_topic_ids": ids})
+    return _rpc_rows(data)
+
+
+def fetch_cohosts(client, topic_ids):
+    """Return {topic_id_lower: [SocietyRef]} for the given topic ids."""
+    ids = _unique_ids(topic_ids)
+    if not ids:
+        return {}
+    try:
+        rows = client.get(
+            "/event_cohosts",
+            params={
+                "topic_id": f"in.({','.join(ids)})",
+                "select": "topic_id,society:societies!event_cohosts_society_id_fkey(id,name,slug,verified_at)",
+                "order": "created_at.asc",
+            },
+        )
+    except Exception:
+        return {}
+    grouped = {}
+    for row in _rows(rows):
+        topic_key = str(row.get("topic_id") or "").lower()
+        ref = serialize_society_ref(row.get("society"))
+        if not topic_key or ref is None:
+            continue
+        grouped.setdefault(topic_key, []).append(ref)
+    return grouped
+
+
+def fetch_media(client, topic_ids):
+    """Return {topic_id_lower: (media_items, cover_image_url)}."""
+    ids = _unique_ids(topic_ids)
+    if not ids:
+        return {}
+    try:
+        rows = client.get(
+            "/event_media",
+            params={
+                "topic_id": f"in.({','.join(ids)})",
+                "select": "*",
+                "order": "position.asc,created_at.asc",
+            },
+        )
+    except Exception:
+        return {}
+    media_rows = _rows(rows)
+    if not media_rows:
+        return {}
+    signed = sign_media_paths(
+        [row.get("storage_path") for row in media_rows if row.get("storage_path")]
+    )
+    grouped = {}
+    for row in media_rows:
+        topic_key = str(row.get("topic_id") or "").lower()
+        path = row.get("storage_path")
+        serialized = serialize_event_media(row, signed.get(path))
+        entry = grouped.setdefault(topic_key, {"media": [], "cover": None})
+        entry["media"].append(serialized)
+        if serialized["is_cover"]:
+            entry["cover"] = serialized["url"]
+    return grouped
+
+
+def _unique_ids(values):
+    ids = []
+    seen = set()
+    for value in values or []:
+        if value is None:
+            continue
+        key = str(value)
+        if key in seen:
+            continue
+        seen.add(key)
+        ids.append(key)
+    return ids
+
+
+def _rpc_rows(data):
+    if isinstance(data, dict):
+        data = [data]
+    if not isinstance(data, list):
+        return []
+    return [row for row in data if isinstance(row, dict)]
 
 
 def serialize_topic_full(
@@ -151,37 +262,113 @@ def serialize_topic_full(
     manager_roles,
     reaction_rows=None,
     rsvp_row=None,
+    wave2=None,
+    cohost_society_ids=None,
 ):
     return serialize_topic(
         row,
         reaction_rows,
         rsvp=rsvp_row,
-        permissions=permissions_for_topic(row, user_id, manager_roles),
+        permissions=permissions_for_topic(
+            row, user_id, manager_roles, cohost_society_ids
+        ),
+        wave2=wave2,
     )
+
+
+def wave2_for_topic(
+    topic_key,
+    save_row,
+    checkin_row,
+    feedback_row,
+    cohosts,
+    media_entry,
+):
+    feedback_row = feedback_row if isinstance(feedback_row, dict) else {}
+    my_rating = feedback_row.get("my_rating")
+    my_feedback = None
+    if my_rating is not None:
+        my_feedback = {
+            "rating": int(my_rating),
+            "comment": feedback_row.get("my_comment"),
+            "updated_at": _iso_value(feedback_row.get("my_updated_at")),
+        }
+    media_entry = media_entry if isinstance(media_entry, dict) else {}
+    return {
+        "cover_image_url": media_entry.get("cover"),
+        "media": media_entry.get("media") or [],
+        "saved_by_me": bool((save_row or {}).get("saved", False)),
+        "save_count": int((save_row or {}).get("save_count") or 0),
+        "cohosts": cohosts or [],
+        "checked_in": bool((checkin_row or {}).get("checked_in", False)),
+        "checkin_count": int((checkin_row or {}).get("checkin_count") or 0),
+        "feedback_summary": {
+            "average_rating": feedback_row.get("rating_average"),
+            "rating_count": feedback_row.get("rating_count") or 0,
+        },
+        "my_feedback": my_feedback,
+    }
+
+
+def _iso_value(value):
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return value
 
 
 def enrich_and_serialize_topics(client, rows, user_id):
     """Fetch aggregates/managers once and serialize a list of topic rows."""
     topic_rows = [row for row in (rows or []) if isinstance(row, dict)]
+    topic_ids = [row.get("id") for row in topic_rows]
     manager_roles = fetch_manager_roles(client, user_id)
-    rpc_rows = fetch_reaction_summaries(
-        client, [row.get("id") for row in topic_rows]
-    )
+    rpc_rows = fetch_reaction_summaries(client, topic_ids)
     reaction_groups = group_reaction_summaries(rpc_rows)
-    rsvp_rows = fetch_rsvp_summaries(
-        client, [row.get("id") for row in topic_rows]
-    )
+    rsvp_rows = fetch_rsvp_summaries(client, topic_ids)
     rsvp_groups = group_rsvp_summaries(rsvp_rows)
-    return [
-        serialize_topic_full(
-            row,
-            user_id=user_id,
-            manager_roles=manager_roles,
-            reaction_rows=reaction_groups.get(str(row.get("id")), []),
-            rsvp_row=rsvp_groups.get(str(row.get("id"))),
+    save_groups = {
+        str(row.get("topic_id")).lower(): row
+        for row in fetch_save_summaries(client, topic_ids)
+        if row.get("topic_id") is not None
+    }
+    checkin_groups = {
+        str(row.get("topic_id")).lower(): row
+        for row in fetch_checkin_summaries(client, topic_ids)
+        if row.get("topic_id") is not None
+    }
+    feedback_groups = {
+        str(row.get("topic_id")).lower(): row
+        for row in fetch_feedback_summaries(client, topic_ids)
+        if row.get("topic_id") is not None
+    }
+    cohosts_map = fetch_cohosts(client, topic_ids)
+    media_map = fetch_media(client, topic_ids)
+    items = []
+    for row in topic_rows:
+        key = str(row.get("id")).lower()
+        cohosts = cohosts_map.get(key, [])
+        cohost_ids = [ref.get("id") for ref in cohosts if ref.get("id")]
+        wave2 = wave2_for_topic(
+            key,
+            save_groups.get(key),
+            checkin_groups.get(key),
+            feedback_groups.get(key),
+            cohosts,
+            media_map.get(key),
         )
-        for row in topic_rows
-    ]
+        items.append(
+            serialize_topic_full(
+                row,
+                user_id=user_id,
+                manager_roles=manager_roles,
+                reaction_rows=reaction_groups.get(str(row.get("id")), []),
+                rsvp_row=rsvp_groups.get(str(row.get("id"))),
+                wave2=wave2,
+                cohost_society_ids=cohost_ids,
+            )
+        )
+    return items
 
 
 def filter_topics_by_view(rows, view, now=None):

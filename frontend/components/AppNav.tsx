@@ -9,6 +9,8 @@ const APP_NAV_ITEMS = [
   { href: "/peers", label: "Peers" },
   { href: "/forum", label: "Forum" },
   { href: "/societies", label: "Societies" },
+  { href: "/saved", label: "Saved" },
+  { href: "/notifications", label: "Notifications" },
   { href: "/profile", label: "Profile" },
 ] as const;
 
@@ -60,7 +62,7 @@ export function AppNav() {
         aria-label="App navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-newsprint desk:hidden"
       >
-        <ul className="grid grid-cols-6">
+        <ul className="grid grid-cols-4">
           {APP_NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (

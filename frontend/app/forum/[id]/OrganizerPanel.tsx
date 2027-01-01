@@ -29,6 +29,11 @@ import {
 import type { Location, Topic, UpdateTopicInput } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-warning";
 
+import { CheckinCodePanel } from "./CheckinCodePanel";
+import { CoHostManager } from "./CoHostManager";
+import { FeedbackList } from "./FeedbackList";
+import { MediaManager } from "./MediaManager";
+
 interface OrganizerPanelProps {
   topic: Topic;
   onTopicChange: (topic: Topic) => void;
@@ -943,6 +948,28 @@ export function OrganizerPanel({
           <PinnedUpdateForm
             topic={topic}
             onSaved={applyUpdated}
+            onUnauthorized={onUnauthorized}
+          />
+
+          <MediaManager
+            topic={topic}
+            onTopicChange={onTopicChange}
+            onUnauthorized={onUnauthorized}
+          />
+
+          <CheckinCodePanel
+            topicId={topic.id}
+            onUnauthorized={onUnauthorized}
+          />
+
+          <CoHostManager
+            topic={topic}
+            onTopicChange={onTopicChange}
+            onUnauthorized={onUnauthorized}
+          />
+
+          <FeedbackList
+            topicId={topic.id}
             onUnauthorized={onUnauthorized}
           />
         </>

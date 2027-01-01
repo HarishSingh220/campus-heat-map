@@ -60,7 +60,8 @@ type FieldKey =
   | "endsAt"
   | "timezone"
   | "capacity"
-  | "locationName";
+  | "locationName"
+  | "recurrence";
 
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
@@ -74,6 +75,7 @@ const FIELD_IDS: Record<FieldKey, string> = {
   timezone: "topic-timezone",
   capacity: "topic-capacity",
   locationName: "topic-location-venue",
+  recurrence: "topic-recurrence-count",
 };
 
 const SOCIETY_SELECT_ID = "topic-society-id";
@@ -146,6 +148,8 @@ function TopicForm({
   );
   const [capacityInput, setCapacityInput] = useState("");
   const [waitlistEnabled, setWaitlistEnabled] = useState(false);
+  const [recurrenceEnabled, setRecurrenceEnabled] = useState(false);
+  const [recurrenceCount, setRecurrenceCount] = useState("4");
 
   const [errors, setErrors] = useState<FieldErrors>(EMPTY_ERRORS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -168,6 +172,7 @@ function TopicForm({
     status !== "published" ||
     societyId !== (canPostPersonal ? "" : (officerSocieties[0]?.id ?? "")) ||
     capacityInput.trim().length > 0 ||
+    recurrenceEnabled ||
     waitlistEnabled;
   useUnsavedChangesWarning(dirty);
 
@@ -182,6 +187,7 @@ function TopicForm({
       "timezone",
       "capacity",
       "locationName",
+      "recurrence",
     ];
     const first = order.find((key) => found[key]);
     if (!first) return;
@@ -303,6 +309,24 @@ function TopicForm({
       found.society = "Choose a society you help run to file this notice.";
     }
 
+    let recurrence: CreateTopicInput["recurrence"] = null;
+    if (recurrenceEnabled) {
+      const parsedCount = Number(recurrenceCount);
+      if (!resolvedSocietyId) {
+        found.recurrence =
+          "Weekly repeats are only available for society notices. Pick a society first.";
+      } else if (
+        !/^\d+$/.test(recurrenceCount.trim()) ||
+        !Number.isInteger(parsedCount) ||
+        parsedCount < 2 ||
+        parsedCount > 12
+      ) {
+        found.recurrence = "Pick between 2 and 12 weekly occurrences.";
+      } else {
+        recurrence = { frequency: "weekly", count: parsedCount };
+      }
+    }
+
     setErrors(found);
     if (Object.keys(found).length > 0 || !startIso || !endIso) {
       focusFirstInvalid(found);
@@ -337,6 +361,7 @@ function TopicForm({
         waitlist_enabled: waitlistEnabled,
         ...(resolvedSocietyId ? { society_id: resolvedSocietyId } : {}),
         ...(capacity !== null ? { capacity } : {}),
+        ...(recurrence ? { recurrence } : {}),
       },
     };
   };
@@ -352,8 +377,8 @@ function TopicForm({
 
     setSubmitting(true);
     try {
-      const topic = await createTopic(payload);
-      router.push(`/forum/${topic.id}`);
+      const created = await createTopic(payload);
+      router.push(`/forum/${created.topic.id}`);
     } catch (caught) {
       const apiError: ApiError = toApiError(caught);
       if (apiError.status === 401) {
@@ -845,6 +870,73 @@ function TopicForm({
             society page.
           </p>
         )}
+
+        {societyId ? (
+          <div>
+            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                name="recurrence_enabled"
+                checked={recurrenceEnabled}
+                onChange={(event) => {
+                  setRecurrenceEnabled(event.target.checked);
+                  clearError("recurrence");
+                }}
+                className="h-4 w-4 accent-stamp"
+              />
+              <span>Repeat weekly</span>
+            </label>
+            {recurrenceEnabled ? (
+              <div className="mt-1 max-w-xs">
+                <label htmlFor={FIELD_IDS.recurrence} className={FIELD_LABEL}>
+                  Number of occurrences
+                </label>
+                <input
+                  id={FIELD_IDS.recurrence}
+                  name="recurrence_count"
+                  type="number"
+                  inputMode="numeric"
+                  min={2}
+                  max={12}
+                  step={1}
+                  value={recurrenceCount}
+                  onChange={(event) => {
+                    setRecurrenceCount(event.target.value);
+                    clearError("recurrence");
+                  }}
+                  aria-invalid={errors.recurrence ? true : undefined}
+                  aria-describedby={
+                    errors.recurrence
+                      ? "topic-recurrence-error"
+                      : "topic-recurrence-hint"
+                  }
+                  className={FIELD_INPUT}
+                />
+                {errors.recurrence ? (
+                  <p
+                    id="topic-recurrence-error"
+                    className={FIELD_ERROR}
+                    role="alert"
+                  >
+                    {errors.recurrence}
+                  </p>
+                ) : (
+                  <p id="topic-recurrence-hint" className={FIELD_HINT}>
+                    Files one notice per week for{" "}
+                    {recurrenceCount.trim() || "4"} weeks, starting from the
+                    date above. Each occurrence is a separate notice in the
+                    same series.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className={FIELD_HINT}>
+                Files this event once. Turn on to file linked weekly
+                occurrences for your society.
+              </p>
+            )}
+          </div>
+        ) : null}
 
         <fieldset className="min-w-0 border-0 p-0">
           <legend className={FIELD_LABEL}>Publishing</legend>

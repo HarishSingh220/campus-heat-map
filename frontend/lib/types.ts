@@ -61,6 +61,30 @@ export interface SocietyRef {
   verified: boolean;
 }
 
+export interface EventMedia {
+  id: string;
+  url: string | null;
+  is_cover: boolean;
+  position: number;
+  created_at: string | null;
+}
+
+export interface FeedbackSummary {
+  average_rating: number | null;
+  rating_count: number;
+}
+
+export interface MyFeedback {
+  rating: number;
+  comment: string | null;
+  updated_at: string | null;
+}
+
+export interface TopicSeriesRef {
+  id: string;
+  index: number;
+}
+
 export interface Topic {
   id: string;
   event_name: string;
@@ -87,6 +111,16 @@ export interface Topic {
   society_ref: SocietyRef | null;
   rsvp: RsvpSummary;
   permissions: TopicPermissions;
+  cover_image_url: string | null;
+  media: EventMedia[];
+  saved_by_me: boolean;
+  save_count: number;
+  cohosts: SocietyRef[];
+  checked_in: boolean;
+  checkin_count: number;
+  feedback_summary: FeedbackSummary;
+  my_feedback: MyFeedback | null;
+  series: TopicSeriesRef | null;
 }
 
 export interface Comment {
@@ -168,6 +202,54 @@ export interface CreateTopicInput {
   society_id?: string;
   capacity?: number | null;
   waitlist_enabled?: boolean;
+  recurrence?: {
+    frequency: "weekly";
+    count: number;
+  } | null;
+}
+
+export interface CreateTopicResponse {
+  topic: Topic;
+  series: Topic[];
+}
+
+export interface SocietyAnalyticsEvent {
+  id: string;
+  event_name: string;
+  starts_at: string;
+  ends_at: string;
+  status: TopicStatus;
+  view_count: number;
+  save_count: number;
+  going_count: number;
+  interested_count: number;
+  waitlisted_count: number;
+  checkin_count: number;
+  attendance_rate: number | null;
+  average_rating: number | null;
+  rating_count: number;
+}
+
+export interface SocietyAnalytics {
+  society_id: string;
+  followers_total: number;
+  followers_last_30_days: number;
+  events_total: number;
+  events_upcoming: number;
+  events_past: number;
+  view_count: number;
+  save_count: number;
+  going_count: number;
+  interested_count: number;
+  checkin_count: number;
+  attendance_rate: number | null;
+  average_rating: number | null;
+  rating_count: number;
+  events: SocietyAnalyticsEvent[];
+}
+
+export interface SocietyAnalyticsResponse {
+  analytics: SocietyAnalytics;
 }
 
 export interface UpdateTopicInput {
@@ -201,11 +283,74 @@ export interface Attendee {
   status: RsvpStatus;
   waitlisted: boolean;
   created_at: string;
+  checked_in: boolean;
+  checked_in_at: string | null;
 }
 
 export interface AttendeesResponse {
   items: Attendee[];
   total: number;
+}
+
+export interface AppNotification {
+  id: string;
+  kind:
+    | "society_new_event"
+    | "event_rescheduled"
+    | "event_cancelled"
+    | "event_reminder";
+  topic_id: string | null;
+  society_id: string | null;
+  event_name: string | null;
+  society_name: string | null;
+  society_slug: string | null;
+  starts_at: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationsResponse {
+  items: AppNotification[];
+  total: number;
+  unread_count: number;
+}
+
+export interface CheckinCodeResponse {
+  checkin_code: { code: string | null };
+}
+
+export interface CheckinResponse {
+  checkin: { checked_in_at: string | null; already_checked_in: boolean };
+}
+
+export interface FeedbackResponse {
+  feedback: {
+    rating: number;
+    comment: string | null;
+    updated_at: string | null;
+  };
+  feedback_summary: FeedbackSummary;
+}
+
+export interface FeedbackListItem {
+  user: Author;
+  rating: number;
+  comment: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface FeedbackListResponse {
+  items: FeedbackListItem[];
+  total: number;
+}
+
+export interface MediaResponse {
+  media: EventMedia;
+}
+
+export interface CoHostsResponse {
+  cohosts: SocietyRef[];
 }
 
 export type SocietyMembershipRole = "owner" | "editor" | "viewer";

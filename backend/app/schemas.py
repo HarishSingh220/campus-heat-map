@@ -186,6 +186,20 @@ class LocationInput(StrictModel):
         return value
 
 
+class RecurrenceInput(StrictModel):
+    frequency: Literal["weekly"]
+    count: int
+
+    @field_validator("count", mode="before")
+    @classmethod
+    def _validate_count(cls, value):
+        if type(value) is not int:
+            raise ValueError("count must be an integer between 2 and 12.")
+        if not 2 <= value <= 12:
+            raise ValueError("count must be between 2 and 12.")
+        return value
+
+
 class TopicCreate(StrictModel):
     event_name: str
     description: str
@@ -200,6 +214,7 @@ class TopicCreate(StrictModel):
     status: Literal["draft", "published"] = "published"
     capacity: Optional[int] = None
     waitlist_enabled: bool = False
+    recurrence: Optional[RecurrenceInput] = None
 
     @field_validator("event_name")
     @classmethod
@@ -262,6 +277,8 @@ class TopicCreate(StrictModel):
     def _validate_event(self):
         if self.society_id is None and not self.society:
             raise ValueError("society is required when society_id is not provided.")
+        if self.recurrence is not None and self.society_id is None:
+            raise ValueError("recurrence is only allowed for society events.")
         if self.ends_at <= self.starts_at:
             raise ValueError("ends_at must be after starts_at.")
         return self
@@ -837,6 +854,110 @@ class AdminEventUpdate(StrictModel):
         if not self.model_fields_set:
             raise ValueError("At least one field must be provided.")
         return self
+
+
+class EventSaveUpdate(StrictModel):
+    saved: bool
+
+    @field_validator("saved", mode="before")
+    @classmethod
+    def _v_saved(cls, value):
+        return _strict_bool(value, "saved")
+
+
+class NotificationReadInput(StrictModel):
+    ids: Optional[list[uuid.UUID]] = None
+    all: Optional[bool] = None
+
+    @field_validator("all", mode="before")
+    @classmethod
+    def _v_all(cls, value):
+        if value is None:
+            return None
+        return _strict_bool(value, "all")
+
+    @field_validator("ids", mode="before")
+    @classmethod
+    def _v_ids(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, list):
+            raise ValueError("ids must be a list of UUIDs.")
+        parsed = []
+        for item in value:
+            parsed.append(_optional_uuid(item, "ids"))
+        return parsed
+
+    @model_validator(mode="after")
+    def _validate_read(self):
+        has_ids = bool(self.ids)
+        has_all = self.all is True
+        if not has_ids and not has_all:
+            raise ValueError("Provide non-empty ids or all: true.")
+        return self
+
+
+class MediaCoverUpdate(StrictModel):
+    is_cover: bool
+
+    @field_validator("is_cover", mode="before")
+    @classmethod
+    def _v_is_cover(cls, value):
+        return _strict_bool(value, "is_cover")
+
+
+class CoHostUpdate(StrictModel):
+    society_slug: str
+
+    @field_validator("society_slug", mode="before")
+    @classmethod
+    def _v_slug(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("society_slug must be a string.")
+        slug = value.strip().lower()
+        if not slug or len(slug) > 120 or not SLUG_RE.match(slug):
+            raise ValueError("society_slug must be a valid slug.")
+        return slug
+
+
+class CheckinInput(StrictModel):
+    code: str
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def _v_code(cls, value):
+        if isinstance(value, bool) or not isinstance(value, (str, int)):
+            raise ValueError("code must be six digits.")
+        code = str(value).strip()
+        if len(code) != 6 or not code.isdigit():
+            raise ValueError("code must be six digits.")
+        return code
+
+
+class FeedbackInput(StrictModel):
+    rating: int
+    comment: Optional[str] = None
+
+    @field_validator("rating", mode="before")
+    @classmethod
+    def _v_rating(cls, value):
+        if type(value) is not int or not 1 <= value <= 5:
+            raise ValueError("rating must be an integer between 1 and 5.")
+        return value
+
+    @field_validator("comment", mode="before")
+    @classmethod
+    def _v_comment(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("comment must be a string.")
+        comment = value.strip()
+        if comment == "":
+            return None
+        if len(comment) > 500:
+            raise ValueError("comment must be at most 500 characters.")
+        return comment
 
 
 def _first_validation_message(error: ValidationError) -> str:

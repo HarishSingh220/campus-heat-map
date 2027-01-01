@@ -46,6 +46,11 @@ import type {
 } from "@/lib/types";
 import { useCurrentPath } from "@/lib/use-current-path";
 
+import {
+  SocietyAnalyticsPanel,
+  SocietyCalendarDownload,
+} from "./SocietyTools";
+
 function safeExternalUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -732,6 +737,11 @@ function SocietyDesk({ slug, userId }: { slug: string; userId: string }) {
         </div>
       ) : null}
 
+      {society.membership_role === "owner" ||
+      society.membership_role === "editor" ? (
+        <SocietyAnalyticsPanel slug={slug} onUnauthorized={clearSession} />
+      ) : null}
+
       <section
         aria-labelledby="society-upcoming-heading"
         className="mt-7 border-b-2 border-ink pb-6"
@@ -752,14 +762,23 @@ function SocietyDesk({ slug, userId }: { slug: string; userId: string }) {
               .
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={state.refreshing}
-            className={buttonClass("outline", { size: "sm" })}
-          >
-            {state.refreshing ? "Refreshing…" : "Refresh"}
-          </button>
+          <div className="flex flex-wrap items-start gap-2">
+            <Link
+              href={`/societies/${encodeURIComponent(slug)}/calendar`}
+              className={buttonClass("outline", { size: "sm" })}
+            >
+              Calendar page
+            </Link>
+            <SocietyCalendarDownload slug={slug} />
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={state.refreshing}
+              className={buttonClass("outline", { size: "sm" })}
+            >
+              {state.refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
         </div>
 
         {upcoming.length === 0 ? (

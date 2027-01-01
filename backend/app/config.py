@@ -58,4 +58,5 @@ def load_config() -> dict:
         "VERIFY_TOKEN": None,
         "SUPABASE_CLIENT_FACTORY": None,
         "SUPABASE_ADMIN_CLIENT_FACTORY": None,
+        "SUPABASE_STORAGE_FACTORY": None,
     }

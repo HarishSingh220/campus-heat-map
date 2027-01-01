@@ -239,7 +239,14 @@ def test_attendees_organizer_only_and_private_fields_excluded(client, db):
         USER_B_ID,
     }
     for item in body["items"]:
-        assert set(item.keys()) == {"user", "status", "waitlisted", "created_at"}
+        assert set(item.keys()) == {
+            "user",
+            "status",
+            "waitlisted",
+            "checked_in",
+            "checked_in_at",
+            "created_at",
+        }
         assert set(item["user"].keys()) == {
             "id",
             "display_name",

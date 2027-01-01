@@ -182,12 +182,26 @@ export function AttendeeList({ topicId, onUnauthorized }: AttendeeListProps) {
                           Waitlisted
                         </Stamp>
                       ) : null}
+                      {attendee.checked_in ? (
+                        <Stamp tone="ink" size="sm">
+                          <span aria-hidden="true">✓</span>
+                          Checked in
+                        </Stamp>
+                      ) : null}
                     </div>
                     <p className="mt-0.5 text-xs text-faded">
                       Responded{" "}
                       <time dateTime={attendee.created_at}>
                         {formatDateTime(attendee.created_at)}
                       </time>
+                      {attendee.checked_in_at ? (
+                        <>
+                          {" · checked in "}
+                          <time dateTime={attendee.checked_in_at}>
+                            {formatDateTime(attendee.checked_in_at)}
+                          </time>
+                        </>
+                      ) : null}
                     </p>
                   </div>
                 </li>

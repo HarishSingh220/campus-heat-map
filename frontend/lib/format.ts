@@ -381,6 +381,29 @@ export function pluralize(
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
+const relativeTimeFormatter = new Intl.RelativeTimeFormat("en", {
+  numeric: "auto",
+});
+
+/** Short human distance to an ISO timestamp, e.g. "3 hours ago" or "in 2 days". */
+export function formatRelativeTime(iso: string, now: number): string {
+  const date = parseDate(iso);
+  if (!date) return "Time unknown";
+  const diffSeconds = Math.round((date.getTime() - now) / 1000);
+  const abs = Math.abs(diffSeconds);
+  if (abs < 45) return "just now";
+  if (abs < 3600) {
+    return relativeTimeFormatter.format(Math.round(diffSeconds / 60), "minute");
+  }
+  if (abs < 86400) {
+    return relativeTimeFormatter.format(Math.round(diffSeconds / 3600), "hour");
+  }
+  if (abs < 604800) {
+    return relativeTimeFormatter.format(Math.round(diffSeconds / 86400), "day");
+  }
+  return formatDate(iso);
+}
+
 const AUTH_PATH_PREFIXES = ["/sign-in", "/sign-up", "/auth/callback"] as const;
 
 function isAuthPath(path: string): boolean {
