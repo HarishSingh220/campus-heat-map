@@ -178,19 +178,38 @@ All endpoints except `GET /api/health` require
 | POST | `/api/forum/topics/<id>/comments` | comment on a topic |
 | DELETE | `/api/forum/comments/<id>` | delete own comment |
 | PUT, DELETE | `/api/forum/topics/<id>/reactions/<emoji>` | add / remove emoji reaction |
+| GET, POST | `/api/location/requests` | list incoming/outgoing requests or create a request |
+| POST | `/api/location/requests/<id>/approve` | target user approves and supplies lat/lng |
+| POST | `/api/location/requests/<id>/deny` | target user denies the request |
+| GET | `/api/location/requests/<id>/location` | requester reads an approved lat/lng |
+| GET | `/api/location/me` | own location session and preference status |
+| POST | `/api/location/sessions` | start a time-limited location session |
+| PUT | `/api/location/heartbeat` | upload the latest browser position |
+| DELETE | `/api/location/sessions/<id>` | stop a location session and clear its current position |
+| GET | `/api/location/map-counts` | read coarse anonymous campus map counts |
+| PUT | `/api/location/preferences` | independently update heatmap and campus-map visibility |
 | POST | `/api/admin/session` | allowlisted account + desk password → short-lived admin token |
 | GET | `/api/admin/users` | admin token required via `X-Admin-Token`; search/paginate readers |
 | PATCH | `/api/admin/users/<id>` | admin token required; edit profile fields, verified flag, reputation |
 
 Allowed reactions: 👍 ❤️ 😂 🎉 🔥 👀 😮 😢.
 
+## Core 1 location tracking
+
+Location tracking is opt-in and time-limited. The browser uses Geolocation API watch/refresh calls and sends authenticated heartbeats to Flask. The API stores one latest position per owner in PostGIS; it does not keep a permanent trail. Precise location is owner-only. A separate, default-off campus-map preference enables fresh locations to contribute anonymous counts in coarse 36 m blocks; names and exact positions are not returned. The tracking and aggregation migrations are in `supabase/migrations/`.
+
+See `docs/LOCATION_TRACKING.md` and `docs/LOCATION_TRACKING_TEST_PLAN.md` for API and browser test instructions.
+
 ## Tests and CI
 
-- Backend: `cd backend && python -m pytest -q` (no network required; uses fakes).
-- Frontend: `cd frontend && npm run lint`.
-- GitHub Actions runs backend pytest on pushes and pull requests to `main` that
-  touch `backend/**` or `.github/workflows/backend-ci.yml` (plus manual dispatch).
-  See `.github/workflows/backend-ci.yml`.
+- Backend: `cd backend && python -m pytest -q` (uses local fakes; no Docker required).
+- Frontend: `cd frontend && npm run lint` and `npm run build`.
+- GitHub Actions workflow `.github/workflows/campusos-checks.yml` runs backend
+  pytest and frontend lint/build on pushes to `main` or `harish`, and on pull
+  requests targeting either branch.
+- Docker-dependent local Supabase/pgTAP database tests are temporarily disabled.
+  The database migrations remain in `supabase/migrations/`; SQL integration
+  testing must currently be performed manually against a development database.
 
 ## License
 

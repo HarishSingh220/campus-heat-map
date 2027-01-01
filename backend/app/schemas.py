@@ -1,11 +1,14 @@
 """Request validation models (pydantic v2)."""
 
+from datetime import datetime
 from typing import Optional
+from uuid import UUID
 from urllib.parse import urlparse
 
 from flask import request
 from pydantic import (
     BaseModel,
+    StrictBool,
     ConfigDict,
     Field,
     ValidationError,
@@ -260,6 +263,15 @@ class CommentCreate(StrictModel):
         return value
 
 
+class LocationRequestCreate(StrictModel):
+    target_user_id: UUID
+
+
+class LocationShareApproval(StrictModel):
+    lat: float = Field(strict=True, ge=-90, le=90, allow_inf_nan=False)
+    lng: float = Field(strict=True, ge=-180, le=180, allow_inf_nan=False)
+
+
 class PaginationParams(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -309,3 +321,35 @@ def validate_reaction_emoji(emoji: str) -> str:
             422,
         )
     return emoji
+
+
+class LocationSessionCreate(StrictModel):
+    duration_minutes: int = Field(default=30, ge=5, le=120)
+
+
+class LocationHeartbeat(StrictModel):
+    session_id: UUID
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    accuracy_m: float = Field(ge=0, le=10000, allow_inf_nan=False)
+    captured_at: Optional[datetime] = None
+
+    @field_validator("captured_at")
+    @classmethod
+    def _captured_at_must_have_timezone(cls, value: Optional[datetime]):
+        if value is not None and value.tzinfo is None:
+            raise ValueError("captured_at must include a timezone.")
+        return value
+
+
+class LocationPreferenceUpdate(StrictModel):
+    heatmap_opt_in: Optional[StrictBool] = None
+    global_map_opt_in: Optional[StrictBool] = None
+
+    @model_validator(mode="after")
+    def _require_at_least_one_preference(self):
+        if not self.model_fields_set or any(
+            getattr(self, field) is None for field in self.model_fields_set
+        ):
+            raise ValueError("At least one location preference must be provided.")
+        return self

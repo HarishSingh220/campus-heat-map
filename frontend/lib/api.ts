@@ -296,6 +296,103 @@ export async function removeReaction(
   return response.reactions;
 }
 
+export interface LocationSession {
+  id: string;
+  started_at: string;
+  expires_at: string;
+  last_heartbeat_at: string | null;
+}
+
+export interface LocationHeartbeatInput {
+  session_id: string;
+  latitude: number;
+  longitude: number;
+  accuracy_m: number;
+  captured_at: string;
+}
+
+export interface LocationPreference {
+  user_id: string;
+  heatmap_opt_in: boolean;
+  global_map_opt_in: boolean;
+  updated_at: string;
+}
+
+export interface LocationPreferenceUpdate {
+  heatmap_opt_in?: boolean;
+  global_map_opt_in?: boolean;
+}
+
+export interface CampusMapTile {
+  tile_x: number;
+  tile_z: number;
+  count: number;
+}
+
+export interface LocationStatusResponse {
+  preferences: LocationPreference | null;
+  active_session: LocationSession | null;
+  has_fresh_location: boolean;
+}
+
+export async function getCampusMapCounts(
+  signal?: AbortSignal,
+): Promise<CampusMapTile[]> {
+  const response = await request<{ tiles: CampusMapTile[] }>(
+    "/api/location/map-counts",
+    { signal },
+  );
+  return response.tiles;
+}
+
+export async function startLocationSession(
+  durationMinutes = 30,
+): Promise<LocationSession> {
+  const response = await request<{ session: LocationSession }>(
+    "/api/location/sessions",
+    {
+      method: "POST",
+      body: { duration_minutes: durationMinutes },
+    },
+  );
+  return response.session;
+}
+
+export async function sendLocationHeartbeat(
+  input: LocationHeartbeatInput,
+): Promise<{ status: string; captured_at: string; expires_at: string }> {
+  return request("/api/location/heartbeat", {
+    method: "PUT",
+    body: input,
+  });
+}
+
+export async function stopLocationSession(sessionId: string): Promise<void> {
+  await request<void>(
+    "/api/location/sessions/" + encodeURIComponent(sessionId),
+    { method: "DELETE" },
+  );
+}
+
+export async function updateLocationPreferences(
+  updates: LocationPreferenceUpdate,
+): Promise<LocationPreference> {
+  const response = await request<{ preferences: LocationPreference }>(
+    "/api/location/preferences",
+    {
+      method: "PUT",
+      body: updates,
+    },
+  );
+  return response.preferences;
+}
+
+export async function getLocationStatus(
+  signal?: AbortSignal,
+): Promise<LocationStatusResponse> {
+  return request<LocationStatusResponse>("/api/location/me", { signal });
+}
+
 export async function createAdminSession(
   password: string,
   signal?: AbortSignal,

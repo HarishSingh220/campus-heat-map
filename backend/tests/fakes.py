@@ -169,6 +169,8 @@ class FakeDB:
         self.topics = []
         self.comments = []
         self.reactions = []
+        self.location_requests = []
+        self.location_shared_locations = []
         self.admin_audit_log = []
         self._tick = 0
         self._base_time = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
@@ -382,6 +384,8 @@ _STORE_ATTRS = {
     "forum_topics": "topics",
     "forum_comments": "comments",
     "forum_reactions": "reactions",
+    "location_requests": "location_requests",
+    "location_shared_locations": "location_shared_locations",
 }
 
 
@@ -751,6 +755,22 @@ class FakeClient:
                 for row in rows
                 if str(row.get("user_id", "")).lower() == my_id
             ]
+        if table == "location_requests":
+            my_id = self._current_user_id()
+            rows = [
+                row
+                for row in rows
+                if str(row.get("requester_id", "")).lower() == my_id
+                or str(row.get("target_id", "")).lower() == my_id
+            ]
+        if table == "location_shared_locations":
+            my_id = self._current_user_id()
+            rows = [
+                row
+                for row in rows
+                if str(row.get("requester_id", "")).lower() == my_id
+                or str(row.get("target_id", "")).lower() == my_id
+            ]
         if table == "profiles":
             self.db.profile_gets.append(copy.deepcopy(params))
         rows = _sort_rows(rows, params.get("order"))
@@ -794,10 +814,81 @@ class FakeClient:
             return self._rpc_admin_update_profile(payload)
         if _table(path) == "rpc/forum_reaction_summaries":
             return self._rpc_reaction_summaries(payload)
+        if _table(path) == "rpc/approve_location_request":
+            payload = payload or {}
+            request_id = str(payload.get("p_request_id"))
+            lat = payload.get("p_lat")
+            lng = payload.get("p_lng")
+            my_id = self._current_user_id()
+            if not isinstance(lat, (int, float)) or not isinstance(lng, (int, float)):
+                raise ApiError("validation_error", "Invalid coordinates.", 422)
+            if not -90 <= lat <= 90 or not -180 <= lng <= 180:
+                raise ApiError("validation_error", "Invalid coordinates.", 422)
+            request_row = next(
+                (
+                    row
+                    for row in self.db.location_requests
+                    if str(row.get("id")) == request_id
+                    and str(row.get("target_id")).lower() == my_id
+                    and row.get("status") == "pending"
+                ),
+                None,
+            )
+            if request_row is None:
+                raise ApiError("not_found", "Pending location request not found.", 404)
+            request_row["status"] = "approved"
+            request_row["responded_at"] = self.db.next_timestamp()
+            location = {
+                "request_id": request_id,
+                "requester_id": request_row["requester_id"],
+                "target_id": request_row["target_id"],
+                "lat": float(lat),
+                "lng": float(lng),
+                "shared_at": self.db.next_timestamp(),
+            }
+            existing = next(
+                (
+                    row
+                    for row in self.db.location_shared_locations
+                    if str(row.get("request_id")) == request_id
+                ),
+                None,
+            )
+            if existing is None:
+                self.db.location_shared_locations.append(location)
+            else:
+                existing.update(location)
+            return [copy.deepcopy(location)]
         table = _table(path)
         payload = copy.deepcopy(payload or {})
         prefer = str(_header(headers, "Prefer") or "")
         representations = "return=representation" in prefer
+
+        if table == "location_requests":
+            my_id = self._current_user_id()
+            if str(payload.get("requester_id", "")).lower() != my_id:
+                raise ApiError("forbidden", "You can only create your own request.", 403)
+            if str(payload.get("requester_id", "")).lower() == str(payload.get("target_id", "")).lower():
+                raise ApiError("validation_error", "You cannot request your own location.", 422)
+            duplicate = any(
+                str(row.get("requester_id")).lower() == my_id
+                and str(row.get("target_id")).lower()
+                == str(payload.get("target_id", "")).lower()
+                and row.get("status") == "pending"
+                for row in self.db.location_requests
+            )
+            if duplicate:
+                raise ApiError("conflict", "A pending location request already exists.", 409)
+            row = {
+                "id": self.db.new_id(),
+                "requester_id": payload.get("requester_id"),
+                "target_id": payload.get("target_id"),
+                "status": "pending",
+                "created_at": self.db.next_timestamp(),
+                "responded_at": None,
+            }
+            self.db.location_requests.append(row)
+            return [copy.deepcopy(row)] if representations else None
 
         if table == "forum_topics":
             row = {
@@ -864,10 +955,19 @@ class FakeClient:
         rows = _filter_rows(store, params)
         updated = []
         for row in rows:
+            if table == "location_requests":
+                my_id = self._current_user_id()
+                if (
+                    str(row.get("target_id", "")).lower() != my_id
+                    or row.get("status") != "pending"
+                ):
+                    continue
             row.update(copy.deepcopy(payload or {}))
             if table == "profiles":
                 # Emulates the database updated_at trigger.
                 row["updated_at"] = self.db.next_timestamp()
+            if table == "location_requests" and payload.get("status") in ("approved", "denied"):
+                row["responded_at"] = self.db.next_timestamp()
             updated.append(copy.deepcopy(row))
         prefer = str(_header(headers, "Prefer") or "")
         if "return=representation" in prefer:

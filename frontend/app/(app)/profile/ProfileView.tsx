@@ -24,9 +24,11 @@ import { Stamp } from "@/components/Stamp";
 import { VerifiedSeal } from "@/components/VerifiedSeal";
 import {
   getMe,
+  getLocationStatus,
   getMyReactions,
   isAbortError,
   toApiError,
+  updateLocationPreferences,
   updateMe,
   type ApiError,
 } from "@/lib/api";
@@ -435,6 +437,110 @@ function ProfileForm({
   );
 }
 
+function GlobalMapSharingPreference() {
+  const [optedIn, setOptedIn] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void getLocationStatus()
+      .then((status) => {
+        if (!active) return;
+        setOptedIn(status.preferences?.global_map_opt_in ?? false);
+        setLoaded(true);
+        setError(null);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(toApiError(requestError).message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [loadAttempt]);
+
+  const savePreference = async (enabled: boolean) => {
+    if (saving || loading) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await updateLocationPreferences({
+        global_map_opt_in: enabled,
+      });
+      setOptedIn(updated.global_map_opt_in);
+    } catch (requestError) {
+      setError(toApiError(requestError).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section
+      aria-labelledby="global-map-sharing-heading"
+      className="border-2 border-ink p-4 sm:p-5"
+    >
+      <h2
+        id="global-map-sharing-heading"
+        className="font-headline text-xl font-extrabold leading-tight"
+      >
+        Campus map visibility
+      </h2>
+      <p
+        id="global-map-sharing-details"
+        className="mt-2 text-sm leading-relaxed text-faded"
+      >
+        While your temporary location session is active, other signed-in users
+        can see a count in an approximate 36 m grid block. This includes a
+        count of one. Your name and precise coordinates are not shown; fresh
+        positions expire after 90 seconds.
+      </p>
+      {error ? (
+        <InlineAlert className="mt-3">
+          {error}
+        </InlineAlert>
+      ) : null}
+      {error ? (
+        <button
+          type="button"
+          className="mt-3 min-h-11 text-sm font-bold underline"
+          onClick={() => {
+            setLoading(true);
+            setLoaded(false);
+            setLoadAttempt((attempt) => attempt + 1);
+          }}
+        >
+          Retry loading this setting
+        </button>
+      ) : null}
+      <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-bold text-ink">
+        <input
+          type="checkbox"
+          className="size-5 accent-stamp"
+          checked={optedIn}
+          disabled={loading || saving || !loaded}
+          aria-describedby="global-map-sharing-details"
+          onChange={(event) => void savePreference(event.currentTarget.checked)}
+        />
+        <span>
+          {loading
+            ? "Loading your preference…"
+            : saving
+              ? "Saving…"
+              : "Show my approximate count on the campus map"}
+        </span>
+      </label>
+    </section>
+  );
+}
+
 function ProfileDesk({ userId }: { userId: string }) {
   const router = useRouter();
   const { signOut } = useAuth();
@@ -809,6 +915,8 @@ function ProfileDesk({ userId }: { userId: string }) {
             </button>
           </div>
         </section>
+
+        <GlobalMapSharingPreference />
 
         <section aria-labelledby="reacted-heading" className="min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-ink pb-3">
