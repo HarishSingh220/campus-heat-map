@@ -54,16 +54,50 @@ jobs:
   database-migrations:
     name: Supabase migration replay
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
+    env:
+      # The experimental stack mode assigns free ports instead of using
+      # the fixed 5432x ports in the committed developer config.
+      SUPABASE_EXPERIMENTAL_STACK: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Start an isolated local Supabase stack
-        run: npx --yes supabase@3.8.0 start
+      - name: Prepare CI-only Supabase config with dynamic ports
+        shell: bash
+        run: |
+          mkdir -p /tmp/campus-heat-map-ci
+          cp -a supabase /tmp/campus-heat-map-ci/supabase
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = "/tmp/campus-heat-map-ci/supabase/config.jsonc";
+          let config = fs.readFileSync(path, "utf8");
+
+          // The CLI treats configured ports as exact requests. Remove port
+          // values only in this temporary CI copy so stack mode can allocate
+          // available ports. The repository config remains unchanged.
+          config = config.replace(
+            /^\s*"(?:port|shadow_port|inspector_port|smtp_port|pop3_port|vector_port)"\s*:\s*\d+\s*,?\s*$/gm,
+            ""
+          );
+
+          fs.writeFileSync(path, config);
+          console.log("Prepared temporary config with dynamic ports.");
+          NODE
+      - name: Start an isolated native Supabase database
+        run: >-
+          npx --yes supabase@3.8.0
+          --workdir /tmp/campus-heat-map-ci
+          start
+          --runtime native
+          --exclude rest,auth,realtime,storage,functions,studio,mail,analytics,pooler
       - name: Replay every migration from a clean database
-        run: npx --yes supabase@3.8.0 db reset --local --no-seed
+        run: >-
+          npx --yes supabase@3.8.0
+          --workdir /tmp/campus-heat-map-ci
+          db reset
+          --no-seed
       - name: Assert location schema and RLS are present
         shell: bash
         run: |
@@ -100,4 +134,8 @@ jobs:
           END;
           $$;
           SQL
-          npx --yes supabase@3.8.0 db query --local --file /tmp/assert-location-schema.sql --output table
+          npx --yes supabase@3.8.0
+            --workdir /tmp/campus-heat-map-ci
+            db query
+            --file /tmp/assert-location-schema.sql
+            --output table
