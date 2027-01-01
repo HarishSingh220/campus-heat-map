@@ -71,8 +71,8 @@ export function TopicCard({
       : topic.save_count;
 
   return (
-    <article className="border-b border-ink/50 py-6 first:pt-5">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_250px] lg:gap-7">
+    <article className="border-2 border-ink bg-newsprint-dim/35 p-5 sm:p-7">
+      <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_250px] lg:gap-8">
         <div className="min-w-0">
           <div className="flex items-start gap-4">
             <EventDateBlock
@@ -129,7 +129,7 @@ export function TopicCard({
           {topic.cover_image_url ? (
             <Link
               href={detailPath}
-              className="mt-3 block border-2 border-ink bg-newsprint-dim"
+              className="mt-5 block border-2 border-ink bg-newsprint-dim"
             >
               {/* Signed storage URLs rotate, so next/image can't be configured ahead of time. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -151,8 +151,8 @@ export function TopicCard({
           ) : null}
 
           <p
-            className={`mt-3 whitespace-pre-line break-words leading-relaxed text-ink/90 ${
-              lead ? "line-clamp-4 text-[1.03rem]" : "line-clamp-3"
+            className={`mt-5 whitespace-pre-line break-words text-base leading-relaxed text-ink/90 ${
+              lead ? "line-clamp-5" : "line-clamp-4"
             }`}
           >
             {topic.description}
@@ -169,7 +169,7 @@ export function TopicCard({
             </div>
           ) : null}
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm">
             <Avatar
               src={topic.author.avatar_url}
               name={topic.author.display_name}
@@ -226,7 +226,7 @@ export function TopicCard({
             </p>
           ) : null}
 
-          <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-ink/30 pt-3 text-[0.95rem]">
+          <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-ink/30 pt-5 text-base">
             <div className="min-w-0">
               <dt className={FACT_LABEL}>Host</dt>
               <dd className="mt-0.5 break-words leading-snug">{topic.host}</dd>
@@ -278,7 +278,7 @@ export function TopicCard({
           </dl>
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-3 lg:border-l lg:border-ink/30 lg:pl-6">
+        <aside className="flex min-w-0 flex-col gap-4 border-t border-ink/30 pt-5 lg:border-t-0 lg:border-l lg:pl-7 lg:pt-0">
           <SaveButton
             topicId={topic.id}
             saved={savedByMe}
@@ -307,7 +307,7 @@ export function TopicCard({
             onChange={(reactions) => onReactionsChange(topic.id, reactions)}
           />
 
-          <div className="mt-auto flex flex-wrap items-start justify-between gap-3 border-t border-ink/30 pt-3">
+          <div className="mt-auto flex flex-wrap items-start justify-between gap-3 border-t border-ink/30 pt-4">
             <Link
               href={`${detailPath}#comments`}
               className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center text-sm font-bold`}

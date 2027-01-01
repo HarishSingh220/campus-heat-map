@@ -587,7 +587,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
           All notices
         </Link>
 
-        <header className="mt-2 border-b-2 border-ink pb-6">
+        <header className="mt-4 border-2 border-ink bg-newsprint-dim/35 p-5 sm:p-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {societyRef ? (
               <Link
@@ -643,7 +643,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
             </p>
           ) : null}
 
-          <div className="mt-4 flex items-start gap-4">
+          <div className="mt-6 flex items-start gap-5">
             <EventDateBlock
               startsAt={topic.starts_at}
               endsAt={topic.ends_at}
@@ -671,7 +671,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm">
             <Avatar
               src={topic.author.avatar_url}
               name={topic.author.display_name}
@@ -792,7 +792,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:gap-10">
             <div className="min-w-0">
-              <div className="whitespace-pre-line break-words text-[1.08rem] leading-[1.75] text-ink/95">
+              <div className="border-2 border-ink bg-newsprint-dim/20 p-5 whitespace-pre-line break-words text-lg leading-[1.75] text-ink/95 sm:p-7">
                 {topic.description}
               </div>
 
@@ -908,12 +908,15 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                     No comments yet. Be the first to add a note.
                   </p>
                 ) : (
-                  <ol className="mt-5 divide-y divide-ink/30 border-t border-ink/30">
+                  <ol className="mt-5 space-y-4">
                     {comments.map((comment) => {
                       const ownComment =
                         userId !== null && userId === comment.author.id;
                       return (
-                        <li key={comment.id} className="py-4">
+                        <li
+                          key={comment.id}
+                          className="border-2 border-ink bg-newsprint-dim/25 p-4 sm:p-5"
+                        >
                           <article aria-label={`Comment by ${comment.author.display_name}`}>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
                               <Avatar
@@ -962,9 +965,9 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
             <aside
               aria-labelledby="particulars-heading"
-              className="min-w-0 lg:border-l lg:border-ink/30 lg:pl-7"
+              className="min-w-0 border-2 border-ink bg-newsprint-dim/35 p-5 sm:p-6"
             >
-              <div className="border-2 border-ink p-4 sm:p-5 lg:border-0 lg:p-0">
+              <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/40 pb-3">
                   <h2
                     id="particulars-heading"

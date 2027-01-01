@@ -19,9 +19,16 @@ export const SKIP_LINK =
 export const DESK_FRAME =
   "mx-auto flex w-full max-w-[84rem] flex-1 items-stretch justify-center gap-3 px-2 sm:gap-5 sm:px-4";
 
+// Full-width app frame without the editorial desk gutters.
+export const APP_FRAME = "flex w-full flex-1 items-stretch justify-center";
+
 // Newsprint sheet: contained newspaper column, flanked by printed side rails.
 export const SHEET =
   "flex min-h-dvh w-full max-w-5xl min-w-0 flex-1 flex-col border-x border-ink/30 bg-newsprint text-ink";
+
+// App pages use the full available width without printed side borders.
+export const APP_SHEET =
+  "flex min-h-dvh w-full min-w-0 flex-1 flex-col bg-newsprint text-ink";
 
 // Flex column between the sheet's header and footer.
 export const SHEET_CONTENT = "flex min-w-0 flex-1 flex-col";

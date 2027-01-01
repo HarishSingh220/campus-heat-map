@@ -1,7 +1,5 @@
 "use client";
 
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -18,8 +16,6 @@ import { useSmoothScroll } from "@/components/SmoothScrollProvider";
 import { accountDisplayName } from "@/lib/account";
 import { formatEditionDate } from "@/lib/format";
 import { buttonClass } from "@/lib/styles";
-
-gsap.registerPlugin(ScrollTrigger);
 
 const DRAWER_ITEMS = [
   { href: "/", label: "Front Page", note: "Today's edition" },
@@ -56,7 +52,6 @@ export function SiteHeader() {
     getEditionDateServerSnapshot,
   );
 
-  const progressRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
@@ -65,36 +60,6 @@ export function SiteHeader() {
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
   }, []);
-
-  // Thin stamp-red reading progress rule driven by scroll position.
-  useEffect(() => {
-    const bar = progressRef.current;
-    if (!bar) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      gsap.set(bar, { scaleX: 0 });
-      return;
-    }
-
-    const tween = gsap.fromTo(
-      bar,
-      { scaleX: 0 },
-      {
-        scaleX: 1,
-        ease: "none",
-        scrollTrigger: {
-          trigger: document.documentElement,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.2,
-        },
-      },
-    );
-
-    return () => {
-      tween.scrollTrigger?.kill();
-      tween.kill();
-    };
-  }, [pathname]);
 
   // Focus trap, Escape key close, scroll lock, and focus restoration.
   useEffect(() => {
@@ -222,16 +187,6 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* Reading progress rule */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden"
-        >
-          <div
-            ref={progressRef}
-            className="h-full w-full origin-left scale-x-0 bg-stamp"
-          />
-        </div>
       </header>
 
       {/* Slide-in side navigation drawer (all screen sizes) */}

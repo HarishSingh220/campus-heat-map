@@ -63,10 +63,13 @@ const INITIAL_STATE: ForumState = {
 
 function ForumSkeleton() {
   return (
-    <div role="status" aria-live="polite" className="mt-5 space-y-5">
+    <div role="status" aria-live="polite" className="mt-6 space-y-6">
       <span className="sr-only">Loading the latest notices…</span>
       {[0, 1, 2].map((index) => (
-        <div key={index} className="border-2 border-ink p-5 sm:p-6">
+        <div
+          key={index}
+          className="border-2 border-ink bg-newsprint-dim/35 p-6 sm:p-8"
+        >
           <div className="h-3 w-24 bg-ink/15 motion-safe:animate-pulse" />
           <div className="mt-3 h-8 w-11/12 bg-ink/15 motion-safe:animate-pulse sm:w-3/4" />
           <SkeletonLines count={index === 0 ? 4 : 3} className="mt-4" />
@@ -88,11 +91,11 @@ function ForumMasthead({
   children?: ReactNode;
 }) {
   return (
-    <header className="border-b-2 border-ink pb-6">
+    <header className="border-b-2 border-ink pb-8">
       <div
         className={
           children
-            ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)] lg:items-end lg:gap-10"
+            ? "grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-end lg:gap-12"
             : undefined
         }
       >
@@ -100,10 +103,10 @@ function ForumMasthead({
           <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
             Campus noticeboard
           </p>
-          <h1 className="mt-2 font-headline text-4xl font-black leading-[0.95] tracking-[-0.015em] sm:text-5xl">
+          <h1 className="mt-3 font-headline text-4xl font-black leading-[0.95] tracking-[-0.015em] sm:text-5xl">
             The Forum
           </h1>
-          <p className="mt-4 max-w-[58ch] text-[1.05rem] leading-relaxed text-ink/90">
+          <p className="mt-5 max-w-[58ch] text-lg leading-relaxed text-ink/90">
             {signedIn
               ? "Events, talks, markets and mixers, filed by students and societies. Read the notices, add your voice, or post one of your own."
               : "Events, talks, markets and mixers, filed by students and societies. Sign in with your campus account to read the notices, react to events and join the conversation."}
@@ -182,7 +185,7 @@ function PostEventGate({ userId }: { userId: string }) {
       <div
         role="status"
         aria-live="polite"
-        className="border-2 border-ink p-4"
+        className="border-2 border-ink p-5 sm:p-6"
       >
         <div className="flex items-center gap-3">
           <Stamp tone="ink" size="sm">
@@ -199,7 +202,7 @@ function PostEventGate({ userId }: { userId: string }) {
     const apiError = state.error;
     const needsSignIn = apiError?.status === 403;
     return (
-      <div className="border-2 border-ink p-4">
+      <div className="border-2 border-ink p-5 sm:p-6">
         <Stamp tone="ink" size="sm">
           Status unknown
         </Stamp>
@@ -238,7 +241,7 @@ function PostEventGate({ userId }: { userId: string }) {
 
   if (profile && !profile.is_verified) {
     return (
-      <div className="border-2 border-stamp p-4">
+      <div className="border-2 border-stamp p-5 sm:p-6">
         <Stamp tone="red" tilt="right">
           Not yet verified
         </Stamp>
@@ -262,7 +265,7 @@ function PostEventGate({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="border-2 border-ink p-4">
+    <div className="border-2 border-ink p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={FACT_LABEL}>Verified contributor</p>
         <VerifiedSeal />
@@ -487,7 +490,7 @@ function ForumDesk({ userId }: { userId: string }) {
 
       <nav
         aria-label="Noticeboard view"
-        className="mt-6 flex flex-wrap gap-2 border-b-2 border-ink"
+        className="mt-8 flex flex-wrap gap-3"
       >
         {(
           [
@@ -502,10 +505,10 @@ function ForumDesk({ userId }: { userId: string }) {
               type="button"
               onClick={() => handleViewChange(tab.key)}
               aria-current={active ? "page" : undefined}
-              className={`-mb-0.5 inline-flex min-h-11 items-center border-2 px-4 pb-2.5 pt-2 font-body text-base font-bold transition-colors ${
+              className={`inline-flex min-h-11 items-center border-2 px-5 py-3 font-body text-base font-bold transition-colors ${
                 active
-                  ? "border-ink border-b-newsprint bg-ink text-newsprint"
-                  : "border-ink/40 border-b-transparent bg-transparent text-ink hover:border-ink hover:bg-newsprint-dim"
+                  ? "border-ink bg-ink text-newsprint"
+                  : "border-ink/40 bg-newsprint text-ink hover:border-ink hover:bg-newsprint-dim"
               }`}
             >
               {tab.label}
@@ -514,9 +517,9 @@ function ForumDesk({ userId }: { userId: string }) {
         })}
       </nav>
 
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="font-headline text-2xl font-extrabold leading-tight sm:text-[1.75rem]">
+          <h2 className="font-headline text-3xl font-extrabold leading-tight">
             {viewCopy.title}
           </h2>
           <p className="mt-1 text-sm text-faded" aria-live="polite">
@@ -590,7 +593,7 @@ function ForumDesk({ userId }: { userId: string }) {
 
       {forum.status === "ready" && forum.items.length > 0 ? (
         <>
-          <div className="mt-5 border-t-2 border-ink">
+          <div className="mt-6 grid gap-6 lg:gap-8">
             {forum.items.map((topic, index) => (
               <TopicCard
                 key={topic.id}
