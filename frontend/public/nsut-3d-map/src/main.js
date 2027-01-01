@@ -18,7 +18,6 @@ import {
   GRID_ORIGIN_Z,
   GRID_SQUARES,
   ENRICHED_BUILDINGS,
-  getBlockInfo,
   getSquareAt,
   searchCampus
 } from './campus_grid.js';
@@ -295,7 +294,7 @@ function initMap() {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  } catch (err) {
+  } catch {
     errorBox.hidden = false;
     return;
   }
@@ -1026,7 +1025,7 @@ function initMap() {
     try {
       geo = new THREE.ExtrudeGeometry(makeShape(b.outer, b.holes || []), { depth: height, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
-    } catch (_) {
+    } catch {
       continue;
     }
 
