@@ -202,11 +202,14 @@ See `docs/LOCATION_TRACKING.md` and `docs/LOCATION_TRACKING_TEST_PLAN.md` for AP
 
 ## Tests and CI
 
-- Backend: `cd backend && python -m pytest -q` (no network required; uses fakes).
-- Frontend: `cd frontend && npm run lint`.
-- GitHub Actions runs backend pytest on pushes and pull requests to `main` that
-  touch `backend/**` or `.github/workflows/backend-ci.yml` (plus manual dispatch).
-  See `.github/workflows/backend-ci.yml`.
+- Backend: `cd backend && python -m pytest -q` (uses local fakes; no Docker required).
+- Frontend: `cd frontend && npm run lint` and `npm run build`.
+- GitHub Actions workflow `.github/workflows/campusos-checks.yml` runs backend
+  pytest and frontend lint/build on pushes to `main` or `harish`, and on pull
+  requests targeting either branch.
+- Docker-dependent local Supabase/pgTAP database tests are temporarily disabled.
+  The database migrations remain in `supabase/migrations/`; SQL integration
+  testing must currently be performed manually against a development database.
 
 ## License
 
