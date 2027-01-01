@@ -43,7 +43,7 @@ function isActive(pathname: string, href: string): boolean {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { user, loading } = useAuth();
+  const { user } = useAuth();
   const { stop, start } = useSmoothScroll();
   const [menuOpen, setMenuOpen] = useState(false);
   const editionDate = useSyncExternalStore(
