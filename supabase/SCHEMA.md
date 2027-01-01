@@ -934,7 +934,7 @@ All functions are `SECURITY DEFINER`, `SET search_path = ''`, validate `auth.uid
 
 ## Wave 2 engagement (migration `20270101000010_wave2_engagement.sql`)
 
-> **Status:** committed locally on branch `jivesh`; **not applied to the hosted project**. Local validation used PGlite (all migrations 0001â€“0010, re-apply 0010 with and without a `storage` stub, 344 assertions passing). Apply as the `postgres` role only; never reset/push destructively, and do not push to the hosted DB without the project owner's approval.
+> **Status:** applied to the hosted project (2027-01-01); local validation used PGlite (all migrations 0001â€“0010, re-apply 0010 with and without a `storage` stub, 344 assertions passing). Apply as the `postgres` role only; never reset/push destructively, and do not push to the hosted DB without the project owner's approval.
 
 Adds saved events, in-app notifications, event media metadata + private Storage bucket, check-in codes/check-ins, post-event feedback, co-hosted events, society analytics, and recurring-series columns. Depends on `0001`â€“`0009`.
 
