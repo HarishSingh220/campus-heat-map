@@ -50,3 +50,54 @@ jobs:
       - name: Build production frontend
         working-directory: frontend
         run: npm run build
+
+  database-migrations:
+    name: Supabase migration replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Start an isolated local Supabase stack
+        run: npx --yes supabase@3.8.0 start
+      - name: Replay every migration from a clean database
+        run: npx --yes supabase@3.8.0 db reset --local --no-seed
+      - name: Assert location schema and RLS are present
+        shell: bash
+        run: |
+          cat > /tmp/assert-location-schema.sql <<'SQL'
+          DO $$
+          BEGIN
+            IF to_regclass('public.location_requests') IS NULL
+               OR to_regclass('public.location_shared_locations') IS NULL
+               OR to_regclass('public.location_preferences') IS NULL
+               OR to_regclass('public.location_sharing_sessions') IS NULL
+               OR to_regclass('public.live_locations') IS NULL
+               OR to_regprocedure('public.approve_location_request(uuid,double precision,double precision)') IS NULL
+               OR to_regprocedure('public.location_map_counts()') IS NULL
+               OR to_regprocedure('private.location_map_counts()') IS NULL
+            THEN
+              RAISE EXCEPTION 'A required location table or function is missing';
+            END IF;
+
+            IF NOT (
+              SELECT bool_and(c.relrowsecurity)
+              FROM pg_catalog.pg_class c
+              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public'
+                AND c.relname IN (
+                  'location_requests',
+                  'location_shared_locations',
+                  'location_preferences',
+                  'location_sharing_sessions',
+                  'live_locations'
+                )
+            ) THEN
+              RAISE EXCEPTION 'RLS is not enabled on every location table';
+            END IF;
+          END;
+          $$;
+          SQL
+          npx --yes supabase@3.8.0 db query --local --file /tmp/assert-location-schema.sql --output table
