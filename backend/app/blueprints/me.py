@@ -9,17 +9,19 @@ from ..errors import ApiError
 from ..extensions import WRITE_RATE_LIMIT, limiter
 from ..reactions import fetch_reaction_summaries, group_reaction_summaries
 from ..schemas import PaginationParams, ProfileUpdate, parse_body, parse_query
-from ..serializers import serialize_topic_with_reacted_at, serialize_user
+from ..serializers import serialize_topic, serialize_user
 from ..supabase import get_client
+from ..topics import (
+    TOPIC_SELECT,
+    fetch_manager_roles,
+    fetch_rsvp_summaries,
+    group_rsvp_summaries,
+    permissions_for_topic,
+)
 
 bp = Blueprint("me", __name__)
 
 _PROFILE_SELECT = "id,display_name,avatar_url,bio,is_verified,reputation,created_at"
-_TOPIC_SELECT = (
-    "*," 
-    "author:profiles!forum_topics_author_id_fkey(id,display_name,avatar_url,is_verified),"
-    "comments:forum_comments(count)"
-)
 
 
 def _first_row(data):
@@ -128,10 +130,13 @@ def list_my_reactions():
         id_filter = "in.(" + ",".join(ids) + ")"
         topic_rows = client.get(
             "/forum_topics",
-            params={"id": id_filter, "select": _TOPIC_SELECT},
+            params={"id": id_filter, "select": TOPIC_SELECT},
         )
         rpc_rows = fetch_reaction_summaries(client, ids)
         grouped = group_reaction_summaries(rpc_rows)
+        manager_roles = fetch_manager_roles(client, g.user_id)
+        rsvp_rows = fetch_rsvp_summaries(client, ids)
+        rsvp_grouped = group_rsvp_summaries(rsvp_rows)
         by_id = {}
         if isinstance(topic_rows, list):
             for row in topic_rows:
@@ -141,12 +146,18 @@ def list_my_reactions():
             topic_row = by_id.get(topic_key)
             if topic_row is None:
                 continue
-            items.append(
-                serialize_topic_with_reacted_at(
-                    topic_row,
-                    reacted_at,
-                    grouped.get(topic_key, []),
-                )
+            topic = serialize_topic(
+                topic_row,
+                grouped.get(topic_key, []),
+                rsvp=rsvp_grouped.get(topic_key),
+                permissions=permissions_for_topic(
+                    topic_row, g.user_id, manager_roles
+                ),
             )
+            created_at = reacted_at
+            if hasattr(created_at, "isoformat"):
+                created_at = created_at.isoformat()
+            topic["reacted_at"] = created_at
+            items.append(topic)
 
     return jsonify({"items": items, "total": total})

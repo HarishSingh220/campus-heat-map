@@ -21,6 +21,12 @@ export function SiteFooter() {
             Forum
           </Link>
           <Link
+            href="/societies"
+            className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center`}
+          >
+            Societies
+          </Link>
+          <Link
             href="/profile"
             className={`${LINK_UNDERLINE} inline-flex min-h-11 items-center`}
           >

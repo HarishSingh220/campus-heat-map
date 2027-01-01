@@ -8,6 +8,7 @@ const APP_NAV_ITEMS = [
   { href: "/feed", label: "Feed" },
   { href: "/peers", label: "Peers" },
   { href: "/forum", label: "Forum" },
+  { href: "/societies", label: "Societies" },
   { href: "/profile", label: "Profile" },
 ] as const;
 
@@ -59,15 +60,15 @@ export function AppNav() {
         aria-label="App navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-ink bg-newsprint desk:hidden"
       >
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-6">
           {APP_NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (
-              <li key={item.href}>
+              <li key={item.href} className="min-w-0">
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-14 items-center justify-center px-1 text-center font-body text-[0.7rem] font-bold uppercase tracking-[0.06em] transition-colors ${
+                  className={`flex min-h-14 items-center justify-center break-words px-0.5 py-1 text-center font-body text-[0.62rem] font-bold uppercase leading-[1.1] tracking-[0.02em] transition-colors min-[390px]:text-[0.68rem] min-[390px]:tracking-[0.04em] ${
                     active
                       ? "bg-stamp text-newsprint"
                       : "text-ink hover:bg-newsprint-dim"

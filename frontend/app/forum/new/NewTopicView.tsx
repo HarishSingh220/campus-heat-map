@@ -17,12 +17,24 @@ import { Stamp } from "@/components/Stamp";
 import {
   createTopic,
   getMe,
+  getSocieties,
   isAbortError,
   toApiError,
   type ApiError,
 } from "@/lib/api";
-import { DEFAULT_CAMPUS, LIMITS } from "@/lib/constants";
-import { signInPath } from "@/lib/format";
+import {
+  DEFAULT_CAMPUS,
+  DEFAULT_EVENT_TIMEZONE,
+  LIMITS,
+  TIMEZONE_SUGGESTIONS,
+} from "@/lib/constants";
+import {
+  getEventTiming,
+  isValidTimeZone,
+  localDateTimeToIso,
+  signInPath,
+  timeZoneLabel,
+} from "@/lib/format";
 import {
   buttonClass,
   FACT_LABEL,
@@ -30,12 +42,13 @@ import {
   FIELD_HINT,
   FIELD_INPUT,
   FIELD_LABEL,
+  FIELD_SELECT,
   FIELD_TEXTAREA,
   FORM_LEGEND,
   FORM_SECTION,
   PAGE_PAD,
 } from "@/lib/styles";
-import type { CreateTopicInput, Location, User } from "@/lib/types";
+import type { CreateTopicInput, Location, Society, User } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-warning";
 
 type FieldKey =
@@ -43,6 +56,10 @@ type FieldKey =
   | "description"
   | "host"
   | "society"
+  | "startsAt"
+  | "endsAt"
+  | "timezone"
+  | "capacity"
   | "locationName";
 
 type FieldErrors = Partial<Record<FieldKey, string>>;
@@ -52,8 +69,27 @@ const FIELD_IDS: Record<FieldKey, string> = {
   description: "topic-description",
   host: "topic-host",
   society: "topic-society",
+  startsAt: "topic-starts-at",
+  endsAt: "topic-ends-at",
+  timezone: "topic-timezone",
+  capacity: "topic-capacity",
   locationName: "topic-location-venue",
 };
+
+const SOCIETY_SELECT_ID = "topic-society-id";
+const DATALIST_ID = "topic-timezone-options";
+
+function dateOnly(value: string): string {
+  return value.length >= 10 ? value.slice(0, 10) : value;
+}
+
+function allDayStartLocal(value: string): string {
+  return value ? `${dateOnly(value)}T00:00` : "";
+}
+
+function allDayEndLocal(value: string): string {
+  return value ? `${dateOnly(value)}T23:59` : "";
+}
 
 const EMPTY_ERRORS: FieldErrors = {};
 
@@ -75,22 +111,41 @@ function CharCount({
 
 interface TopicFormProps {
   profile: User;
+  officerSocieties: Society[];
+  canPostPersonal: boolean;
   onPermissionLost: () => void;
 }
 
-function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
+function TopicForm({
+  profile,
+  officerSocieties,
+  canPostPersonal,
+  onPermissionLost,
+}: TopicFormProps) {
   const router = useRouter();
 
   const [eventName, setEventName] = useState("");
   const [description, setDescription] = useState("");
   const [host, setHost] = useState("");
-  const [society, setSociety] = useState("");
+  const [society, setSociety] = useState(
+    canPostPersonal ? "" : (officerSocieties[0]?.name ?? ""),
+  );
   const [location, setLocation] = useState<Location>({
     name: "",
     lat: DEFAULT_CAMPUS.lat,
     lng: DEFAULT_CAMPUS.lng,
     place_id: null,
   });
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [allDay, setAllDay] = useState(false);
+  const [timezone, setTimezone] = useState<string>(DEFAULT_EVENT_TIMEZONE);
+  const [status, setStatus] = useState<"published" | "draft">("published");
+  const [societyId, setSocietyId] = useState(
+    canPostPersonal ? "" : (officerSocieties[0]?.id ?? ""),
+  );
+  const [capacityInput, setCapacityInput] = useState("");
+  const [waitlistEnabled, setWaitlistEnabled] = useState(false);
 
   const [errors, setErrors] = useState<FieldErrors>(EMPTY_ERRORS);
   const [formError, setFormError] = useState<string | null>(null);
@@ -105,7 +160,15 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
     society.trim().length > 0 ||
     location.name.trim().length > 0 ||
     Math.abs(location.lat - DEFAULT_CAMPUS.lat) > 1e-7 ||
-    Math.abs(location.lng - DEFAULT_CAMPUS.lng) > 1e-7;
+    Math.abs(location.lng - DEFAULT_CAMPUS.lng) > 1e-7 ||
+    startsAt.length > 0 ||
+    endsAt.length > 0 ||
+    allDay ||
+    timezone.trim() !== DEFAULT_EVENT_TIMEZONE ||
+    status !== "published" ||
+    societyId !== (canPostPersonal ? "" : (officerSocieties[0]?.id ?? "")) ||
+    capacityInput.trim().length > 0 ||
+    waitlistEnabled;
   useUnsavedChangesWarning(dirty);
 
   const focusFirstInvalid = (found: FieldErrors) => {
@@ -114,6 +177,10 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
       "description",
       "host",
       "society",
+      "startsAt",
+      "endsAt",
+      "timezone",
+      "capacity",
       "locationName",
     ];
     const first = order.find((key) => found[key]);
@@ -169,8 +236,75 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
       found.locationName = "The pin on the map isn’t in a valid spot. Move it and try again.";
     }
 
+    const zone = timezone.trim();
+    const zoneValid = zone.length > 0 && isValidTimeZone(zone);
+    if (!zoneValid) {
+      found.timezone =
+        "Use an IANA timezone name such as Asia/Kolkata or Europe/London.";
+    }
+
+    let startIso: string | null = null;
+    let endIso: string | null = null;
+    if (startsAt.trim().length === 0) {
+      found.startsAt = "Pick the date and time the event starts.";
+    } else if (zoneValid) {
+      const rawStart = allDay ? allDayStartLocal(startsAt) : startsAt;
+      startIso = localDateTimeToIso(rawStart, zone);
+      if (!startIso) {
+        found.startsAt = "Enter a valid start date and time.";
+      }
+    }
+    if (endsAt.trim().length === 0) {
+      found.endsAt = "Pick the date and time the event ends.";
+    } else if (zoneValid) {
+      const rawEnd = allDay ? allDayEndLocal(endsAt) : endsAt;
+      endIso = localDateTimeToIso(rawEnd, zone);
+      if (!endIso) {
+        found.endsAt = "Enter a valid end date and time.";
+      }
+    }
+    if (startIso && endIso) {
+      const startMs = new Date(startIso).getTime();
+      const endMs = new Date(endIso).getTime();
+      if (endMs <= startMs) {
+        found.endsAt = "The end must come after the start.";
+      } else if (endMs <= Date.now()) {
+        found.endsAt =
+          "That end time has already passed. Choose a future date and time.";
+      }
+    }
+
+    let capacity: number | null = null;
+    const capacityTrimmed = capacityInput.trim();
+    if (capacityTrimmed.length > 0) {
+      if (!/^\d+$/.test(capacityTrimmed)) {
+        found.capacity = "Use a whole number for the capacity, or leave it blank.";
+      } else {
+        const parsed = Number(capacityTrimmed);
+        if (parsed < 1) {
+          found.capacity = "Capacity must be at least 1, or leave it blank.";
+        } else if (parsed > 100000) {
+          found.capacity = "That capacity is too large — use a number under 100,000.";
+        } else {
+          capacity = parsed;
+        }
+      }
+    }
+
+    const resolvedSocietyId = societyId || null;
+    if (resolvedSocietyId) {
+      const allowed = officerSocieties.some(
+        (entry) => entry.id === resolvedSocietyId,
+      );
+      if (!allowed) {
+        found.society = "Pick a society you can file for, or file a personal notice.";
+      }
+    } else if (!canPostPersonal) {
+      found.society = "Choose a society you help run to file this notice.";
+    }
+
     setErrors(found);
-    if (Object.keys(found).length > 0) {
+    if (Object.keys(found).length > 0 || !startIso || !endIso) {
       focusFirstInvalid(found);
       return { errors: found, payload: null };
     }
@@ -195,6 +329,14 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
           lng: location.lng,
           ...(placeId ? { place_id: placeId } : {}),
         },
+        starts_at: startIso,
+        ends_at: endIso,
+        all_day: allDay,
+        timezone: zone,
+        status,
+        waitlist_enabled: waitlistEnabled,
+        ...(resolvedSocietyId ? { society_id: resolvedSocietyId } : {}),
+        ...(capacity !== null ? { capacity } : {}),
       },
     };
   };
@@ -221,6 +363,17 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
         );
       } else if (apiError.status === 403 && apiError.code === "not_verified") {
         onPermissionLost();
+      } else if (apiError.status === 409 && apiError.code === "event_ended") {
+        setErrors((previous) => ({
+          ...previous,
+          endsAt:
+            "This event has already ended. Move the end date and time into the future.",
+        }));
+        setFormError(
+          "This event has already ended, so it can’t be filed. Check the end date and time and try again.",
+        );
+        const endField = document.getElementById(FIELD_IDS.endsAt);
+        if (endField instanceof HTMLElement) endField.focus();
       } else {
         setFormError(apiError.message);
       }
@@ -238,6 +391,77 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
     if (formError) setFormError(null);
   };
 
+  const handleAllDayToggle = (checked: boolean) => {
+    setAllDay(checked);
+    if (checked) {
+      setStartsAt((previous) =>
+        previous.length >= 10
+          ? `${dateOnly(previous)}T00:00`
+          : previous,
+      );
+      setEndsAt((previous) =>
+        previous.length >= 10 ? `${dateOnly(previous)}T23:59` : previous,
+      );
+    } else {
+      setStartsAt((previous) =>
+        previous.length === 10 ? `${previous}T00:00` : previous,
+      );
+      setEndsAt((previous) =>
+        previous.length === 10 ? `${previous}T23:59` : previous,
+      );
+    }
+    clearError("startsAt");
+    clearError("endsAt");
+  };
+
+  const handleSocietySelect = (nextId: string) => {
+    setSocietyId(nextId);
+    const nextSociety = officerSocieties.find((entry) => entry.id === nextId);
+    const previousSociety = officerSocieties.find(
+      (entry) => entry.id === societyId,
+    );
+    if (
+      nextSociety &&
+      (society.trim().length === 0 || society === previousSociety?.name)
+    ) {
+      setSociety(nextSociety.name);
+      clearError("society");
+    } else if (
+      nextId === "" &&
+      previousSociety &&
+      society === previousSociety.name
+    ) {
+      setSociety("");
+    }
+  };
+
+  const zoneTrimmed = timezone.trim();
+  const zoneValid = zoneTrimmed.length > 0 && isValidTimeZone(zoneTrimmed);
+  const previewStart = zoneValid
+    ? localDateTimeToIso(
+        allDay ? allDayStartLocal(startsAt) : startsAt,
+        zoneTrimmed,
+      )
+    : null;
+  const previewEnd = zoneValid
+    ? localDateTimeToIso(
+        allDay ? allDayEndLocal(endsAt) : endsAt,
+        zoneTrimmed,
+      )
+    : null;
+  const previewTiming =
+    previewStart && previewEnd
+      ? getEventTiming(previewStart, previewEnd, allDay, zoneTrimmed)
+      : null;
+  const timezoneHint = errors.timezone
+    ? errors.timezone
+    : zoneTrimmed.length === 0
+      ? "Use an IANA timezone name such as Asia/Kolkata."
+      : !zoneValid
+        ? "That doesn’t look like an IANA timezone. Try Asia/Kolkata or Europe/London."
+        : `Times above are wall-clock in ${timeZoneLabel(zoneTrimmed)}.`;
+  const showSocietyChoice = officerSocieties.length > 0;
+
   return (
     <form
       ref={formRef}
@@ -253,9 +477,18 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
             {profile.display_name}
           </p>
         </div>
-        <p className="text-sm text-faded">
-          Verified contributor
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {profile.is_verified ? (
+            <Stamp tone="red" size="sm">
+              Verified contributor
+            </Stamp>
+          ) : null}
+          {officerSocieties.length > 0 ? (
+            <Stamp tone="ink" size="sm">
+              Society officer
+            </Stamp>
+          ) : null}
+        </div>
       </div>
 
       {formError ? (
@@ -434,6 +667,124 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
         disabled={submitting}
         className={`${FORM_SECTION} space-y-4`}
       >
+        <legend className={FORM_LEGEND}>When it’s happening</legend>
+
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 font-bold">
+          <input
+            type="checkbox"
+            name="all_day"
+            checked={allDay}
+            onChange={(event) => handleAllDayToggle(event.target.checked)}
+            className="h-4 w-4 accent-stamp"
+          />
+          All-day event
+        </label>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0">
+            <label htmlFor={FIELD_IDS.startsAt} className={FIELD_LABEL}>
+              Starts <span className="font-normal text-faded">(required)</span>
+            </label>
+            <input
+              id={FIELD_IDS.startsAt}
+              name="starts_at"
+              type={allDay ? "date" : "datetime-local"}
+              value={allDay ? dateOnly(startsAt) : startsAt}
+              onChange={(event) => {
+                setStartsAt(event.target.value);
+                clearError("startsAt");
+              }}
+              required
+              aria-invalid={errors.startsAt ? true : undefined}
+              aria-describedby={
+                errors.startsAt ? "topic-starts-at-error" : undefined
+              }
+              className={FIELD_INPUT}
+            />
+            {errors.startsAt ? (
+              <p id="topic-starts-at-error" className={FIELD_ERROR} role="alert">
+                {errors.startsAt}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="min-w-0">
+            <label htmlFor={FIELD_IDS.endsAt} className={FIELD_LABEL}>
+              Ends <span className="font-normal text-faded">(required)</span>
+            </label>
+            <input
+              id={FIELD_IDS.endsAt}
+              name="ends_at"
+              type={allDay ? "date" : "datetime-local"}
+              value={allDay ? dateOnly(endsAt) : endsAt}
+              onChange={(event) => {
+                setEndsAt(event.target.value);
+                clearError("endsAt");
+              }}
+              required
+              aria-invalid={errors.endsAt ? true : undefined}
+              aria-describedby={
+                errors.endsAt ? "topic-ends-at-error" : undefined
+              }
+              className={FIELD_INPUT}
+            />
+            {errors.endsAt ? (
+              <p id="topic-ends-at-error" className={FIELD_ERROR} role="alert">
+                {errors.endsAt}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor={FIELD_IDS.timezone} className={FIELD_LABEL}>
+            Timezone
+          </label>
+          <input
+            id={FIELD_IDS.timezone}
+            name="timezone"
+            type="text"
+            value={timezone}
+            onChange={(event) => {
+              setTimezone(event.target.value);
+              clearError("timezone");
+            }}
+            list={DATALIST_ID}
+            placeholder="Asia/Kolkata"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={!zoneValid || errors.timezone ? true : undefined}
+            aria-describedby="topic-timezone-hint"
+            className={FIELD_INPUT}
+          />
+          <datalist id={DATALIST_ID}>
+            {TIMEZONE_SUGGESTIONS.map((zone) => (
+              <option key={zone} value={zone} />
+            ))}
+          </datalist>
+          <p
+            id="topic-timezone-hint"
+            className={
+              !zoneValid || errors.timezone ? FIELD_ERROR : FIELD_HINT
+            }
+          >
+            {timezoneHint}
+          </p>
+        </div>
+
+        {previewTiming?.valid ? (
+          <p className="border-l-4 border-ink bg-newsprint-dim px-3 py-2 text-sm leading-snug">
+            <span className="font-bold">Reads as:</span>{" "}
+            {previewTiming.rangeLabel}
+            {allDay ? " (times ignored for all-day events)" : ""}
+          </p>
+        ) : null}
+      </fieldset>
+
+      <fieldset
+        disabled={submitting}
+        className={`${FORM_SECTION} space-y-4`}
+      >
         <legend className={FORM_LEGEND}>Where it’s happening</legend>
         <p className={`${FIELD_HINT} mt-0!`}>
           Drop the pin on the venue, not on yourself. The map never asks for
@@ -449,6 +800,168 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
           }}
           error={errors.locationName ?? null}
         />
+      </fieldset>
+
+      <fieldset
+        disabled={submitting}
+        className={`${FORM_SECTION} space-y-4`}
+      >
+        <legend className={FORM_LEGEND}>Filing and entry</legend>
+
+        {showSocietyChoice ? (
+          <div>
+            <label htmlFor={SOCIETY_SELECT_ID} className={FIELD_LABEL}>
+              Filing as
+            </label>
+            <select
+              id={SOCIETY_SELECT_ID}
+              name="society_id"
+              value={societyId}
+              onChange={(event) => handleSocietySelect(event.target.value)}
+              aria-describedby="topic-society-id-hint"
+              className={FIELD_SELECT}
+            >
+              {canPostPersonal ? (
+                <option value="">Personal notice — no society</option>
+              ) : null}
+              {officerSocieties.map((entry) => (
+                <option key={entry.id} value={entry.id}>
+                  {entry.name} ({entry.membership_role})
+                  {entry.verified ? " · verified" : ""}
+                </option>
+              ))}
+            </select>
+            <p id="topic-society-id-hint" className={FIELD_HINT}>
+              {societyId
+                ? "Filed on behalf of this society; it appears on the society page and its followers see it first."
+                : "Filed under your own name. Personal notices need a verified contributor account."}
+            </p>
+          </div>
+        ) : (
+          <p className={FIELD_HINT}>
+            Personal notice: filing as{" "}
+            <strong className="font-bold">{profile.display_name}</strong>. To
+            file for a society, ask its owner to add you as an editor from the
+            society page.
+          </p>
+        )}
+
+        <fieldset className="min-w-0 border-0 p-0">
+          <legend className={FIELD_LABEL}>Publishing</legend>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                {
+                  value: "published",
+                  title: "Publish now",
+                  body: "Appears on the noticeboard and in Upcoming.",
+                },
+                {
+                  value: "draft",
+                  title: "Save as draft",
+                  body: "Only you can see it until you publish.",
+                },
+              ] as const
+            ).map((option) => {
+              const active = status === option.value;
+              return (
+                <label
+                  key={option.value}
+                  className={`flex min-h-11 cursor-pointer items-start gap-2.5 border-2 px-3 py-2.5 ${
+                    active
+                      ? "border-ink bg-newsprint-dim"
+                      : "border-ink/40 hover:border-ink/70"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="status"
+                    value={option.value}
+                    checked={active}
+                    onChange={() => setStatus(option.value)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-stamp"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-bold leading-snug">
+                      {option.title}
+                    </span>
+                    <span className="block text-sm leading-snug text-faded">
+                      {option.body}
+                    </span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0">
+            <label htmlFor={FIELD_IDS.capacity} className={FIELD_LABEL}>
+              Capacity{" "}
+              <span className="font-normal text-faded">(optional)</span>
+            </label>
+            <input
+              id={FIELD_IDS.capacity}
+              name="capacity"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={100000}
+              step={1}
+              value={capacityInput}
+              onChange={(event) => {
+                setCapacityInput(event.target.value);
+                clearError("capacity");
+              }}
+              placeholder="e.g. 120"
+              aria-invalid={errors.capacity ? true : undefined}
+              aria-describedby={
+                errors.capacity
+                  ? "topic-capacity-error"
+                  : "topic-capacity-hint"
+              }
+              className={FIELD_INPUT}
+            />
+            {errors.capacity ? (
+              <p id="topic-capacity-error" className={FIELD_ERROR} role="alert">
+                {errors.capacity}
+              </p>
+            ) : (
+              <p id="topic-capacity-hint" className={FIELD_HINT}>
+                Leave blank for no cap.
+              </p>
+            )}
+          </div>
+
+          <div className="min-w-0">
+            <p className={FIELD_LABEL}>Waitlist</p>
+            <label className="mt-2 inline-flex min-h-11 cursor-pointer items-center gap-2.5">
+              <input
+                type="checkbox"
+                name="waitlist_enabled"
+                checked={waitlistEnabled}
+                onChange={(event) => setWaitlistEnabled(event.target.checked)}
+                className="h-4 w-4 accent-stamp"
+              />
+              <span>Allow a waitlist when full</span>
+            </label>
+            <p className={FIELD_HINT}>
+              {capacityInput.trim().length > 0
+                ? "Once capacity is reached, new RSVPs join the waitlist."
+                : "Set a capacity above to make a waitlist meaningful."}
+            </p>
+          </div>
+        </div>
+
+        {waitlistEnabled && capacityInput.trim().length === 0 ? (
+          <p className="text-sm leading-snug text-faded">
+            <Stamp tone="faded" size="sm">
+              Note
+            </Stamp>{" "}
+            A waitlist only starts once a capacity is set. Add a capacity above.
+          </p>
+        ) : null}
       </fieldset>
 
       <div className="flex flex-col gap-3 sm:flex-row-reverse sm:items-center sm:justify-between">
@@ -475,9 +988,38 @@ function TopicForm({ profile, onPermissionLost }: TopicFormProps) {
   );
 }
 
+const SOCIETY_CHOICE_LIMIT = 100;
+// The API accepts at most 50 rows per page, so the picker walks up to two
+// pages to fill the 100-society invite list.
+const SOCIETY_PAGE_LIMIT = 50;
+
+async function loadSocietyChoices(signal: AbortSignal): Promise<Society[]> {
+  const first = await getSocieties(
+    { limit: SOCIETY_PAGE_LIMIT, offset: 0 },
+    signal,
+  );
+  const items = [...first.items];
+  if (first.total > items.length && items.length < SOCIETY_CHOICE_LIMIT) {
+    try {
+      const second = await getSocieties(
+        {
+          limit: Math.min(SOCIETY_PAGE_LIMIT, SOCIETY_CHOICE_LIMIT - items.length),
+          offset: items.length,
+        },
+        signal,
+      );
+      items.push(...second.items);
+    } catch {
+      // Keep the first page if the follow-up page hiccups.
+    }
+  }
+  return items;
+}
+
 function NewTopicBody({ userId }: { userId: string }) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [profile, setProfile] = useState<User | null>(null);
+  const [societies, setSocieties] = useState<Society[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
   const [permissionLost, setPermissionLost] = useState(false);
   const [version, setVersion] = useState(0);
@@ -486,10 +1028,16 @@ function NewTopicBody({ userId }: { userId: string }) {
     const controller = new AbortController();
     let active = true;
 
-    getMe(controller.signal).then(
-      (loaded) => {
+    Promise.all([
+      getMe(controller.signal),
+      // A directory hiccup shouldn't block a personal notice; fall back to no
+      // society choices and let the server adjudicate membership on submit.
+      loadSocietyChoices(controller.signal).catch(() => [] as Society[]),
+    ]).then(
+      ([loaded, societyChoices]) => {
         if (!active) return;
         setProfile(loaded);
+        setSocieties(societyChoices);
         setStatus("ready");
         setError(null);
       },
@@ -556,18 +1104,29 @@ function NewTopicBody({ userId }: { userId: string }) {
     );
   }
 
-  if (!profile || permissionLost || !profile.is_verified) {
+  const officerSocieties = societies.filter(
+    (entry) =>
+      entry.membership_role === "owner" || entry.membership_role === "editor",
+  );
+  const canPostPersonal = profile?.is_verified ?? false;
+  const canPostSociety = officerSocieties.length > 0;
+
+  if (!profile || permissionLost || (!canPostPersonal && !canPostSociety)) {
     return (
       <PermissionPanel
         stamp="Not yet verified"
-        title="Posting events is reserved for verified contributors."
+        title="Posting events needs a verified account or a society desk."
       >
         <p>
           {profile ? (
             <>
               You’re signed in as{" "}
               <strong className="font-bold">{profile.display_name}</strong>, but
-              your account hasn’t been verified yet.
+              your account hasn’t been verified yet
+              {!canPostSociety
+                ? ", and you aren’t listed as an owner or editor of a society"
+                : ""}
+              .
             </>
           ) : (
             "Your account hasn’t been verified yet."
@@ -576,12 +1135,15 @@ function NewTopicBody({ userId }: { userId: string }) {
           the union desk checks that contributors are who they say they are.
         </p>
         <p>
-          In the meantime you can read every notice, react to events and join
-          the comments. Once you’re verified, the filing form opens here
-          automatically.
+          In the meantime you can read every notice, react to events, join the
+          comments and follow societies. If you help run a society, claim its
+          page from the societies directory to file events on its behalf.
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
-          <Link href="/profile" className={buttonClass("primary")}>
+          <Link href="/societies" className={buttonClass("primary")}>
+            Browse societies
+          </Link>
+          <Link href="/profile" className={buttonClass("outline")}>
             View your account status
           </Link>
           <Link href="/forum" className={buttonClass("outline")}>
@@ -592,7 +1154,14 @@ function NewTopicBody({ userId }: { userId: string }) {
     );
   }
 
-  return <TopicForm profile={profile} onPermissionLost={() => setPermissionLost(true)} />;
+  return (
+    <TopicForm
+      profile={profile}
+      officerSocieties={officerSocieties}
+      canPostPersonal={canPostPersonal}
+      onPermissionLost={() => setPermissionLost(true)}
+    />
+  );
 }
 
 /**
@@ -666,7 +1235,9 @@ export function NewTopicView() {
             <p className={FACT_LABEL}>Before you file</p>
             <p className="mt-1 text-sm leading-relaxed text-faded">
               Notices can be taken down by their author at any time. File one
-              notice per event, and check the date and venue twice.
+              notice per event, and check the date, timezone and venue twice.
+              Not sure yet? Save the notice as a draft and publish it when the
+              details are settled.
             </p>
           </div>
         </aside>

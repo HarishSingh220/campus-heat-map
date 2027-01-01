@@ -1,26 +1,50 @@
 import { supabase } from "@/lib/supabase";
 import type {
+  AdminEvent,
+  AdminEventResponse,
+  AdminEventsParams,
+  AdminEventsResponse,
   AdminSessionResponse,
+  Society,
+  AdminSocietyClaimDecisionInput,
+  AdminSocietyClaimResponse,
+  AdminSocietyClaimsParams,
+  AdminSocietyClaimsResponse,
+  AdminSocietyResponse,
+  AdminSocietyInput,
+  AdminSocietiesParams,
   AdminUser,
   AdminUserResponse,
   AdminUsersParams,
   AdminUsersResponse,
   ApiErrorEnvelope,
+  AttendeesResponse,
   Comment,
   CommentResponse,
+  CreateAdminSocietyInput,
   CreateCommentInput,
   CreateTopicInput,
+  FollowSocietyResponse,
   HealthResponse,
   PageParams,
   ReactedTopicsResponse,
   ReactionSummary,
   ReactionsResponse,
+  RsvpResponse,
+  RsvpStatus,
+  RsvpSummary,
+  SocietyClaimResponse,
+  SocietyDetailResponse,
+  SocietiesResponse,
   Topic,
   TopicDetailResponse,
   TopicResponse,
+  TopicsParams,
   TopicsResponse,
+  UpdateAdminEventInput,
   UpdateAdminUserInput,
   UpdateMeInput,
+  UpdateTopicInput,
   User,
   UserResponse,
 } from "@/lib/types";
@@ -220,12 +244,194 @@ export async function getMyReactions(
 }
 
 export async function getTopics(
-  params: PageParams = {},
+  params: TopicsParams = {},
   signal?: AbortSignal,
 ): Promise<TopicsResponse> {
-  return request<TopicsResponse>(`/api/forum/topics${pageQuery(params)}`, {
+  const search = new URLSearchParams();
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  if (params.view) search.set("view", params.view);
+  const query = search.toString();
+  return request<TopicsResponse>(
+    `/api/forum/topics${query.length > 0 ? `?${query}` : ""}`,
+    { signal },
+  );
+}
+
+export async function updateTopic(
+  id: string,
+  input: UpdateTopicInput,
+  signal?: AbortSignal,
+): Promise<Topic> {
+  const response = await request<TopicResponse>(
+    `/api/forum/topics/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: input, signal },
+  );
+  return response.topic;
+}
+
+export async function setRsvp(
+  topicId: string,
+  status: RsvpStatus,
+  signal?: AbortSignal,
+): Promise<RsvpSummary> {
+  const response = await request<RsvpResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/rsvp`,
+    { method: "PUT", body: { status }, signal },
+  );
+  return response.rsvp;
+}
+
+/**
+ * Clear the signed-in reader’s RSVP. The API may answer 204 or return the
+ * refreshed summary; callers treat `null` as “re-fetch to be sure”.
+ */
+export async function clearRsvp(
+  topicId: string,
+  signal?: AbortSignal,
+): Promise<RsvpSummary | null> {
+  const response = await request<RsvpResponse | undefined>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/rsvp`,
+    { method: "DELETE", signal },
+  );
+  return response?.rsvp ?? null;
+}
+
+export async function getAttendees(
+  topicId: string,
+  signal?: AbortSignal,
+): Promise<AttendeesResponse> {
+  return request<AttendeesResponse>(
+    `/api/forum/topics/${encodeURIComponent(topicId)}/attendees`,
+    { signal },
+  );
+}
+
+function sanitizeIcsFilename(raw: string): string {
+  const cleaned = raw
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
+    .replace(/^\.+/, "")
+    .trim();
+  if (cleaned.length === 0) return "event.ics";
+  return cleaned.toLowerCase().endsWith(".ics") ? cleaned : `${cleaned}.ics`;
+}
+
+function icsFilenameFromDisposition(header: string | null): string {
+  if (!header) return "event.ics";
+  const utf8Match = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(header);
+  const plainMatch = /filename\s*=\s*"?([^";]+)"?/i.exec(header);
+  const raw = utf8Match?.[1] ?? plainMatch?.[1] ?? "";
+  if (!raw) return "event.ics";
+  try {
+    return sanitizeIcsFilename(decodeURIComponent(raw.trim()));
+  } catch {
+    return sanitizeIcsFilename(raw.trim());
+  }
+}
+
+/**
+ * Fetch the event’s calendar file with the session’s Bearer token and trigger
+ * a browser download. Returns the chosen filename.
+ */
+export async function downloadIcs(topicId: string): Promise<string> {
+  const headers: Record<string, string> = {
+    Accept: "text/calendar",
+    ...(await getAuthorizationHeaders()),
+  };
+  let response: Response;
+  try {
+    response = await fetch(
+      `${API_URL}/api/forum/topics/${encodeURIComponent(topicId)}/calendar.ics`,
+      { headers, cache: "no-store" },
+    );
+  } catch {
+    throw new ApiError(
+      0,
+      "network_error",
+      "Could not reach the server. Check your connection and try again.",
+    );
+  }
+  if (!response.ok) {
+    const raw = await response.text().catch(() => "");
+    let envelope: Partial<ApiErrorEnvelope> | null = null;
+    if (raw.length > 0) {
+      try {
+        envelope = JSON.parse(raw) as Partial<ApiErrorEnvelope>;
+      } catch {
+        envelope = null;
+      }
+    }
+    const code =
+      typeof envelope?.error?.code === "string" && envelope.error.code.length > 0
+        ? envelope.error.code
+        : `http_${response.status}`;
+    const message =
+      typeof envelope?.error?.message === "string" &&
+      envelope.error.message.length > 0
+        ? envelope.error.message
+        : fallbackMessage(response.status);
+    throw new ApiError(response.status, code, message);
+  }
+  const blob = await response.blob();
+  const filename = icsFilenameFromDisposition(
+    response.headers.get("Content-Disposition"),
+  );
+  const url = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.rel = "noopener";
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return filename;
+}
+
+export async function getSocieties(
+  params: PageParams = {},
+  signal?: AbortSignal,
+): Promise<SocietiesResponse> {
+  return request<SocietiesResponse>(`/api/societies${pageQuery(params)}`, {
     signal,
   });
+}
+
+export async function getSociety(
+  slug: string,
+  signal?: AbortSignal,
+): Promise<SocietyDetailResponse> {
+  return request<SocietyDetailResponse>(
+    `/api/societies/${encodeURIComponent(slug)}`,
+    { signal },
+  );
+}
+
+export async function followSociety(
+  slug: string,
+  following: boolean,
+  signal?: AbortSignal,
+): Promise<FollowSocietyResponse> {
+  return request<FollowSocietyResponse>(
+    `/api/societies/${encodeURIComponent(slug)}/follow`,
+    { method: "PUT", body: { following }, signal },
+  );
+}
+
+export async function claimSociety(
+  slug: string,
+  message: string,
+  signal?: AbortSignal,
+): Promise<SocietyClaimResponse["claim"]> {
+  const response = await request<SocietyClaimResponse>(
+    `/api/societies/${encodeURIComponent(slug)}/claims`,
+    { method: "POST", body: { message }, signal },
+  );
+  return response.claim;
 }
 
 export async function createTopic(
@@ -335,4 +541,101 @@ export async function updateAdminUser(
     { method: "PATCH", body: patch, adminToken },
   );
   return response.user;
+}
+
+export async function listAdminSocieties(
+  adminToken: string,
+  params: AdminSocietiesParams = {},
+  signal?: AbortSignal,
+): Promise<SocietiesResponse> {
+  const search = new URLSearchParams();
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  const q = params.q?.trim();
+  if (q) search.set("q", q);
+  const query = search.toString();
+  return request<SocietiesResponse>(
+    `/api/admin/societies${query.length > 0 ? `?${query}` : ""}`,
+    { adminToken, signal },
+  );
+}
+
+export async function createAdminSociety(
+  adminToken: string,
+  input: CreateAdminSocietyInput,
+): Promise<Society> {
+  const response = await request<AdminSocietyResponse>("/api/admin/societies", {
+    method: "POST",
+    body: input,
+    adminToken,
+  });
+  return response.society;
+}
+
+export async function updateAdminSociety(
+  adminToken: string,
+  societyId: string,
+  patch: AdminSocietyInput,
+): Promise<Society> {
+  const response = await request<AdminSocietyResponse>(
+    `/api/admin/societies/${encodeURIComponent(societyId)}`,
+    { method: "PATCH", body: patch, adminToken },
+  );
+  return response.society;
+}
+
+export async function listAdminSocietyClaims(
+  adminToken: string,
+  params: AdminSocietyClaimsParams = {},
+  signal?: AbortSignal,
+): Promise<AdminSocietyClaimsResponse> {
+  const search = new URLSearchParams();
+  if (params.status) search.set("status", params.status);
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  const query = search.toString();
+  return request<AdminSocietyClaimsResponse>(
+    `/api/admin/society-claims${query.length > 0 ? `?${query}` : ""}`,
+    { adminToken, signal },
+  );
+}
+
+export async function decideAdminSocietyClaim(
+  adminToken: string,
+  claimId: string,
+  input: AdminSocietyClaimDecisionInput,
+): Promise<AdminSocietyClaimResponse["claim"]> {
+  const response = await request<AdminSocietyClaimResponse>(
+    `/api/admin/society-claims/${encodeURIComponent(claimId)}`,
+    { method: "PATCH", body: input, adminToken },
+  );
+  return response.claim;
+}
+
+export async function listAdminEvents(
+  adminToken: string,
+  params: AdminEventsParams = {},
+  signal?: AbortSignal,
+): Promise<AdminEventsResponse> {
+  const search = new URLSearchParams();
+  if (params.view) search.set("view", params.view);
+  if (params.limit !== undefined) search.set("limit", String(params.limit));
+  if (params.offset !== undefined) search.set("offset", String(params.offset));
+  const query = search.toString();
+  return request<AdminEventsResponse>(
+    `/api/admin/events${query.length > 0 ? `?${query}` : ""}`,
+    { adminToken, signal },
+  );
+}
+
+export async function updateAdminEvent(
+  adminToken: string,
+  eventId: string,
+  patch: UpdateAdminEventInput,
+): Promise<AdminEvent> {
+  const response = await request<AdminEventResponse>(
+    `/api/admin/events/${encodeURIComponent(eventId)}`,
+    { method: "PATCH", body: patch, adminToken },
+  );
+  return response.topic;
 }

@@ -12,6 +12,7 @@ import {
 import { Avatar } from "@/components/Avatar";
 import { useAuth } from "@/components/AuthProvider";
 import { DeleteControl } from "@/components/DeleteControl";
+import { EventDateBlock } from "@/components/EventDateBlock";
 import {
   EmptyPanel,
   ErrorPanel,
@@ -24,6 +25,7 @@ import {
 } from "@/components/Feedback";
 import { ReactionBar } from "@/components/ReactionBar";
 import { Stamp } from "@/components/Stamp";
+import { TopicStatusStamp } from "@/components/TopicStatusStamp";
 import { VerifiedSeal } from "@/components/VerifiedSeal";
 import {
   createComment,
@@ -38,8 +40,11 @@ import { LIMITS } from "@/lib/constants";
 import {
   formatCoordinates,
   formatDateTime,
+  formatZonedDateTime,
+  getEventTiming,
   pluralize,
   signInPath,
+  timeZoneLabel,
 } from "@/lib/format";
 import {
   buttonClass,
@@ -52,8 +57,13 @@ import {
 } from "@/lib/styles";
 import { applyReactions } from "@/lib/topic-utils";
 import { useCurrentPath } from "@/lib/use-current-path";
-import type { Comment, ReactionSummary, Topic } from "@/lib/types";
+import type { Comment, ReactionSummary, RsvpSummary, Topic } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-warning";
+
+import { AttendeeList } from "./AttendeeList";
+import { CalendarDownload } from "./CalendarDownload";
+import { OrganizerPanel } from "./OrganizerPanel";
+import { RsvpPanel } from "./RsvpPanel";
 
 interface DetailState {
   status: "loading" | "ready" | "error";
@@ -381,6 +391,23 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
     });
   }, []);
 
+  const handleRsvpChange = useCallback((rsvp: RsvpSummary) => {
+    setState((previous) =>
+      previous.topic ? { ...previous, topic: { ...previous.topic, rsvp } } : previous,
+    );
+  }, []);
+
+  const handleTopicChange = useCallback((updated: Topic) => {
+    setState((previous) => ({ ...previous, topic: updated }));
+  }, []);
+
+  const handleDeleted = useCallback(() => {
+    router.push("/forum");
+  }, [router]);
+
+  const handleRefreshNeeded = handleRefresh;
+  const handleUnauthorized = clearSession;
+
   if (state.status === "loading") {
     return (
       <div className={PAGE_PAD}>
@@ -473,6 +500,17 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
   const lat = topic.location.lat;
   const lng = topic.location.lng;
   const osmUrl = `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lng.toFixed(6)}#map=17/${lat.toFixed(6)}/${lng.toFixed(6)}`;
+  const status = topic.status ?? "published";
+  const timing = getEventTiming(
+    topic.starts_at,
+    topic.ends_at,
+    topic.all_day,
+    topic.timezone,
+  );
+  const societyRef = topic.society_ref ?? null;
+  const canManage =
+    (topic.permissions?.can_edit ?? false) ||
+    (topic.permissions?.can_delete ?? false);
 
   return (
     <div className={PAGE_PAD}>
@@ -489,9 +527,19 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
         <header className="mt-2 border-b-2 border-ink pb-6">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
-              {topic.society}
-            </p>
+            {societyRef ? (
+              <Link
+                href={`/societies/${encodeURIComponent(societyRef.slug)}`}
+                className={`font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp ${LINK_UNDERLINE}`}
+              >
+                {societyRef.name}
+              </Link>
+            ) : (
+              <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
+                {topic.society}
+              </p>
+            )}
+            {societyRef?.verified ? <VerifiedSeal /> : null}
             <span aria-hidden="true" className="text-faded">
               /
             </span>
@@ -499,16 +547,38 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
               dateTime={topic.created_at}
               className="font-body text-xs font-bold uppercase tracking-[0.12em] text-faded"
             >
-              {formatDateTime(topic.created_at)}
+              Filed {formatDateTime(topic.created_at)}
             </time>
+            <TopicStatusStamp status={status} size="sm" tilt="right" />
           </div>
 
-          <h1
-            id="topic-headline"
-            className="mt-2 break-words font-headline text-[2.15rem] font-black leading-[0.98] tracking-[-0.015em] text-balance sm:text-5xl lg:text-[3.4rem]"
-          >
-            {topic.event_name}
-          </h1>
+          <div className="mt-4 flex items-start gap-4">
+            <EventDateBlock
+              startsAt={topic.starts_at}
+              endsAt={topic.ends_at}
+              allDay={topic.all_day}
+              timeZone={topic.timezone}
+            />
+            <div className="min-w-0 flex-1">
+              <h1
+                id="topic-headline"
+                className="break-words font-headline text-[2.15rem] font-black leading-[0.98] tracking-[-0.015em] text-balance sm:text-5xl lg:text-[3.4rem]"
+              >
+                {topic.event_name}
+              </h1>
+              {timing.valid ? (
+                <p className="mt-3 text-[1.02rem] leading-snug">
+                  <span className="font-bold">{timing.dateLabel}</span>
+                  <span className="text-faded"> · {timing.timeLabel}</span>
+                  {!topic.all_day ? (
+                    <span className="mt-0.5 block text-sm text-faded">
+                      Times shown in {timeZoneLabel(topic.timezone)}
+                    </span>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
+          </div>
 
           <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
             <Avatar
@@ -523,6 +593,81 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
             {topic.author.is_verified ? <VerifiedSeal /> : null}
           </div>
         </header>
+
+        {status === "cancelled" ? (
+          <div
+            role="status"
+            className="mt-5 border-2 border-stamp px-4 py-3"
+          >
+            <Stamp tone="red" size="sm" tilt="left">
+              Cancelled
+            </Stamp>
+            <p className="mt-2 font-headline text-lg font-extrabold leading-snug text-stamp">
+              This event has been called off.
+            </p>
+            {topic.cancelled_reason ? (
+              <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-ink/90">
+                {topic.cancelled_reason}
+              </p>
+            ) : (
+              <p className="mt-1 text-sm leading-relaxed text-ink/90">
+                The organizer hasn’t left a reason.
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {status === "completed" ? (
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-2 border-ink px-4 py-3">
+            <Stamp tone="ink" size="sm">
+              Completed
+            </Stamp>
+            <p className="text-sm leading-snug">
+              This event has taken place and moved to the archive.
+            </p>
+          </div>
+        ) : null}
+
+        {status === "draft" ? (
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-2 border-ink border-dashed px-4 py-3">
+            <Stamp tone="faded" size="sm">
+              Draft
+            </Stamp>
+            <p className="text-sm leading-snug">
+              Only you can see this draft. Publish it from the organizer desk
+              below when the details are settled.
+            </p>
+          </div>
+        ) : null}
+
+        {topic.rescheduled_from ? (
+          <div className="mt-5 border-l-4 border-stamp bg-newsprint-dim px-4 py-3">
+            <Stamp tone="red" size="sm" tilt="left">
+              Rescheduled
+            </Stamp>
+            <p className="mt-2 text-sm leading-snug">
+              This event moved. It was originally set for{" "}
+              <strong className="font-bold">
+                {formatZonedDateTime(
+                  topic.rescheduled_from,
+                  topic.timezone,
+                )}
+              </strong>
+              .
+            </p>
+          </div>
+        ) : null}
+
+        {topic.pinned_update ? (
+          <div className="mt-5 border-2 border-ink bg-newsprint-dim px-4 py-3">
+            <Stamp tone="ink" size="sm">
+              Pinned update
+            </Stamp>
+            <p className="mt-2 whitespace-pre-line break-words leading-relaxed text-ink/95">
+              {topic.pinned_update}
+            </p>
+          </div>
+        ) : null}
 
         <div className="pt-5">
           {state.staleError ? (
@@ -541,6 +686,31 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
               <div className="whitespace-pre-line break-words text-[1.08rem] leading-[1.75] text-ink/95">
                 {topic.description}
               </div>
+
+              <RsvpPanel
+                topic={topic}
+                signedIn
+                nextPath={`/forum/${encodeURIComponent(topic.id)}`}
+                onRsvpChange={handleRsvpChange}
+                onRefreshNeeded={handleRefreshNeeded}
+                onUnauthorized={handleUnauthorized}
+              />
+
+              {canManage ? (
+                <OrganizerPanel
+                  topic={topic}
+                  onTopicChange={handleTopicChange}
+                  onDeleted={handleDeleted}
+                  onUnauthorized={handleUnauthorized}
+                />
+              ) : null}
+
+              {topic.permissions?.can_view_attendees ? (
+                <AttendeeList
+                  topicId={topic.id}
+                  onUnauthorized={handleUnauthorized}
+                />
+              ) : null}
 
               <section
                 aria-labelledby="reactions-heading"
@@ -571,7 +741,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                 </div>
               </section>
 
-              {isOwnTopic ? (
+              {!canManage && isOwnTopic ? (
                 <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ink/40 pt-4">
                   <p className="text-sm text-faded">
                     You filed this notice.
@@ -688,6 +858,46 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
                 <dl className="mt-4 space-y-4">
                   <div>
+                    <dt className={FACT_LABEL}>When</dt>
+                    <dd className="mt-0.5 break-words leading-snug">
+                      {timing.valid ? (
+                        <>
+                          <span className="block font-bold">
+                            {timing.dateLabel}
+                          </span>
+                          <span className="block text-faded">
+                            {timing.timeLabel}
+                          </span>
+                          {!topic.all_day ? (
+                            <span className="mt-0.5 block text-sm text-faded">
+                              {timeZoneLabel(topic.timezone)}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        "Date to be confirmed"
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={FACT_LABEL}>Status</dt>
+                    <dd className="mt-0.5 flex flex-wrap items-center gap-2 leading-snug">
+                      {status === "published" ? (
+                        "Published"
+                      ) : (
+                        <TopicStatusStamp status={status} size="sm" />
+                      )}
+                      {topic.capacity !== null && topic.capacity !== undefined ? (
+                        <span className="text-sm text-faded">
+                          {topic.capacity === 1
+                            ? "1 place"
+                            : `${topic.capacity} places`}
+                          {topic.waitlist_enabled ? " · waitlist" : ""}
+                        </span>
+                      ) : null}
+                    </dd>
+                  </div>
+                  <div>
                     <dt className={FACT_LABEL}>Host</dt>
                     <dd className="mt-0.5 break-words leading-snug">
                       {topic.host}
@@ -696,7 +906,16 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                   <div>
                     <dt className={FACT_LABEL}>Society</dt>
                     <dd className="mt-0.5 break-words leading-snug">
-                      {topic.society}
+                      {societyRef ? (
+                        <Link
+                          href={`/societies/${encodeURIComponent(societyRef.slug)}`}
+                          className={`${LINK_UNDERLINE} font-bold`}
+                        >
+                          {societyRef.name}
+                        </Link>
+                      ) : (
+                        topic.society
+                      )}
                     </dd>
                   </div>
                   <div>
@@ -745,7 +964,34 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                       </dd>
                     </div>
                   </div>
+                  {topic.rsvp ? (
+                    <div className="grid grid-cols-3 gap-3 border-t border-ink/40 pt-3">
+                      <div>
+                        <dt className={FACT_LABEL}>Going</dt>
+                        <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
+                          {topic.rsvp.going_count}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className={FACT_LABEL}>Interested</dt>
+                        <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
+                          {topic.rsvp.interested_count}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className={FACT_LABEL}>Waitlist</dt>
+                        <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
+                          {topic.rsvp.waitlisted_count}
+                        </dd>
+                      </div>
+                    </div>
+                  ) : null}
                 </dl>
+
+                <div className="mt-5 border-t border-ink/40 pt-4">
+                  <p className={`${FACT_LABEL} mb-2`}>Calendar</p>
+                  <CalendarDownload topicId={topic.id} />
+                </div>
               </div>
             </aside>
           </div>

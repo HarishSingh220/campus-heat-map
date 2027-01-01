@@ -1,7 +1,11 @@
 """Request validation models (pydantic v2)."""
 
-from typing import Optional
+from datetime import datetime, timezone
+from typing import Literal, Optional
 from urllib.parse import urlparse
+import re
+import uuid
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import request
 from pydantic import (
@@ -16,6 +20,139 @@ from pydantic import (
 from .errors import ApiError
 
 REACTION_EMOJIS = ("👍", "❤️", "😂", "🎉", "🔥", "👀", "😮", "😢")
+
+TOPIC_STATUSES = ("draft", "published", "cancelled", "rescheduled", "completed")
+RSVP_STATUSES = ("going", "interested", "not_going")
+SOCIETY_ROLES = ("owner", "editor", "viewer")
+SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _parse_aware_utc(value, field_name: str) -> datetime:
+    if not isinstance(value, str):
+        raise ValueError(f"{field_name} must be an ISO datetime string.")
+    raw = value.strip()
+    if not raw:
+        raise ValueError(f"{field_name} must be an ISO datetime string.")
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(
+            f"{field_name} must be an ISO datetime with a timezone offset."
+        ) from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(
+            f"{field_name} must be an ISO datetime with a timezone offset."
+        )
+    return parsed.astimezone(timezone.utc)
+
+
+def _validate_timezone_name(value) -> str:
+    if not isinstance(value, str):
+        raise ValueError("timezone must be a string.")
+    name = value.strip()
+    if not 1 <= len(name) <= 64:
+        raise ValueError("timezone must be 1-64 characters.")
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError, KeyError) as exc:
+        raise ValueError("timezone must be a valid IANA timezone.") from exc
+    return name
+
+
+def _strip_required_text(value, field_name: str, min_len: int, max_len: int) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{field_name} must be a string.")
+    value = value.strip()
+    if not min_len <= len(value) <= max_len:
+        raise ValueError(
+            f"{field_name} must be {min_len}-{max_len} characters."
+        )
+    return value
+
+
+def _optional_trimmed(value, field_name: str, max_len: int) -> Optional[str]:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"{field_name} must be a string or null.")
+    value = value.strip()
+    if value == "":
+        return None
+    if len(value) > max_len:
+        raise ValueError(f"{field_name} must be at most {max_len} characters.")
+    return value
+
+
+def _strict_bool(value, field_name: str) -> bool:
+    if type(value) is not bool:
+        raise ValueError(f"{field_name} must be a boolean.")
+    return value
+
+
+def _optional_capacity(value) -> Optional[int]:
+    if value is None:
+        return None
+    if type(value) is not int:
+        raise ValueError("capacity must be an integer between 1 and 10000.")
+    if not 1 <= value <= 10000:
+        raise ValueError("capacity must be between 1 and 10000.")
+    return value
+
+
+def _optional_uuid(value, field_name: str) -> Optional[uuid.UUID]:
+    if value is None:
+        return None
+    if isinstance(value, uuid.UUID):
+        return value
+    if not isinstance(value, str):
+        raise ValueError(f"{field_name} must be a valid UUID.")
+    try:
+        return uuid.UUID(value)
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError(f"{field_name} must be a valid UUID.") from exc
+
+
+def _optional_slug(value) -> str:
+    if not isinstance(value, str):
+        raise ValueError("slug must be a string.")
+    slug = value.strip()
+    if not 1 <= len(slug) <= 80:
+        raise ValueError("slug must be 1-80 characters.")
+    if not SLUG_RE.match(slug):
+        raise ValueError(
+            "slug must use lowercase letters, digits and single hyphens."
+        )
+    return slug
+
+
+def _optional_https_url(value, field_name: str) -> Optional[str]:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"{field_name} must be a string or null.")
+    value = value.strip()
+    if value == "":
+        return None
+    if len(value) > 500 or any(ch.isspace() for ch in value):
+        raise ValueError(f"{field_name} must be a valid https URL.")
+    parsed = urlparse(value)
+    if not value.startswith("https://") or parsed.scheme.lower() != "https" or not parsed.netloc:
+        raise ValueError(f"{field_name} must be a valid https URL.")
+    return value
+
+
+def _optional_email(value) -> Optional[str]:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("contact_email must be a string or null.")
+    value = value.strip()
+    if value == "":
+        return None
+    if len(value) > 254 or not EMAIL_RE.match(value):
+        raise ValueError("contact_email must be a valid email address.")
+    return value
 
 
 class StrictModel(BaseModel):
@@ -53,40 +190,176 @@ class TopicCreate(StrictModel):
     event_name: str
     description: str
     host: str
-    society: str
+    society: Optional[str] = None
+    society_id: Optional[uuid.UUID] = None
     location: LocationInput
+    starts_at: datetime
+    ends_at: datetime
+    all_day: bool = False
+    timezone: str = "Asia/Kolkata"
+    status: Literal["draft", "published"] = "published"
+    capacity: Optional[int] = None
+    waitlist_enabled: bool = False
 
     @field_validator("event_name")
     @classmethod
     def _validate_event_name(cls, value: str) -> str:
-        value = value.strip()
-        if not 1 <= len(value) <= 120:
-            raise ValueError("event_name must be 1-120 characters.")
-        return value
+        return _strip_required_text(value, "event_name", 1, 120)
 
     @field_validator("description")
     @classmethod
     def _validate_description(cls, value: str) -> str:
-        value = value.strip()
-        if not 1 <= len(value) <= 5000:
-            raise ValueError("description must be 1-5000 characters.")
-        return value
+        return _strip_required_text(value, "description", 1, 5000)
 
     @field_validator("host")
     @classmethod
     def _validate_host(cls, value: str) -> str:
-        value = value.strip()
-        if not 1 <= len(value) <= 120:
-            raise ValueError("host must be 1-120 characters.")
+        return _strip_required_text(value, "host", 1, 120)
+
+    @field_validator("society", mode="before")
+    @classmethod
+    def _validate_society(cls, value):
+        if value is None:
+            return None
+        return _strip_required_text(value, "society", 1, 120)
+
+    @field_validator("society_id", mode="before")
+    @classmethod
+    def _validate_society_id(cls, value):
+        return _optional_uuid(value, "society_id")
+
+    @field_validator("starts_at", mode="before")
+    @classmethod
+    def _validate_starts_at(cls, value):
+        return _parse_aware_utc(value, "starts_at")
+
+    @field_validator("ends_at", mode="before")
+    @classmethod
+    def _validate_ends_at(cls, value):
+        return _parse_aware_utc(value, "ends_at")
+
+    @field_validator("all_day", mode="before")
+    @classmethod
+    def _validate_all_day(cls, value):
+        return _strict_bool(value, "all_day")
+
+    @field_validator("timezone", mode="before")
+    @classmethod
+    def _validate_timezone(cls, value):
+        return _validate_timezone_name(value)
+
+    @field_validator("capacity", mode="before")
+    @classmethod
+    def _validate_capacity(cls, value):
+        return _optional_capacity(value)
+
+    @field_validator("waitlist_enabled", mode="before")
+    @classmethod
+    def _validate_waitlist_enabled(cls, value):
+        return _strict_bool(value, "waitlist_enabled")
+
+    @model_validator(mode="after")
+    def _validate_event(self):
+        if self.society_id is None and not self.society:
+            raise ValueError("society is required when society_id is not provided.")
+        if self.ends_at <= self.starts_at:
+            raise ValueError("ends_at must be after starts_at.")
+        return self
+
+
+class TopicUpdate(StrictModel):
+    event_name: Optional[str] = None
+    description: Optional[str] = None
+    host: Optional[str] = None
+    society: Optional[str] = None
+    society_id: Optional[uuid.UUID] = None
+    starts_at: Optional[datetime] = None
+    ends_at: Optional[datetime] = None
+    all_day: Optional[bool] = None
+    timezone: Optional[str] = None
+    status: Optional[Literal["draft", "published", "cancelled", "rescheduled", "completed"]] = None
+    cancelled_reason: Optional[str] = None
+    pinned_update: Optional[str] = None
+    capacity: Optional[int] = None
+    waitlist_enabled: Optional[bool] = None
+
+    @field_validator("event_name", mode="before")
+    @classmethod
+    def _v_event_name(cls, value):
+        return _strip_required_text(value, "event_name", 1, 120)
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def _v_description(cls, value):
+        return _strip_required_text(value, "description", 1, 5000)
+
+    @field_validator("host", mode="before")
+    @classmethod
+    def _v_host(cls, value):
+        return _strip_required_text(value, "host", 1, 120)
+
+    @field_validator("society", mode="before")
+    @classmethod
+    def _v_society(cls, value):
+        return _strip_required_text(value, "society", 1, 120)
+
+    @field_validator("society_id", mode="before")
+    @classmethod
+    def _v_society_id(cls, value):
+        return _optional_uuid(value, "society_id")
+
+    @field_validator("starts_at", mode="before")
+    @classmethod
+    def _v_starts_at(cls, value):
+        return _parse_aware_utc(value, "starts_at")
+
+    @field_validator("ends_at", mode="before")
+    @classmethod
+    def _v_ends_at(cls, value):
+        return _parse_aware_utc(value, "ends_at")
+
+    @field_validator("all_day", mode="before")
+    @classmethod
+    def _v_all_day(cls, value):
+        return _strict_bool(value, "all_day")
+
+    @field_validator("timezone", mode="before")
+    @classmethod
+    def _v_timezone(cls, value):
+        return _validate_timezone_name(value)
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _v_status(cls, value):
+        if not isinstance(value, str) or value not in TOPIC_STATUSES:
+            raise ValueError("status must be one of draft, published, cancelled, rescheduled, completed.")
         return value
 
-    @field_validator("society")
+    @field_validator("cancelled_reason", mode="before")
     @classmethod
-    def _validate_society(cls, value: str) -> str:
-        value = value.strip()
-        if not 1 <= len(value) <= 120:
-            raise ValueError("society must be 1-120 characters.")
-        return value
+    def _v_cancelled_reason(cls, value):
+        return _optional_trimmed(value, "cancelled_reason", 500)
+
+    @field_validator("pinned_update", mode="before")
+    @classmethod
+    def _v_pinned_update(cls, value):
+        return _optional_trimmed(value, "pinned_update", 500)
+
+    @field_validator("capacity", mode="before")
+    @classmethod
+    def _v_capacity(cls, value):
+        return _optional_capacity(value)
+
+    @field_validator("waitlist_enabled", mode="before")
+    @classmethod
+    def _v_waitlist_enabled(cls, value):
+        return _strict_bool(value, "waitlist_enabled")
+
+    @model_validator(mode="after")
+    def _require_at_least_one_field(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        return self
 
 
 class ProfileUpdate(StrictModel):
@@ -265,6 +538,305 @@ class PaginationParams(BaseModel):
 
     limit: int = Field(default=20, ge=1, le=50)
     offset: int = Field(default=0, ge=0)
+
+
+class TopicListQuery(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0)
+    view: Literal["upcoming", "past", "all"] = "all"
+
+
+class RsvpUpdate(StrictModel):
+    status: str
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _validate_status(cls, value):
+        if not isinstance(value, str) or value not in RSVP_STATUSES:
+            raise ValueError("Must be one of going, interested or not_going.")
+        return value
+
+
+class SocietyFollowUpdate(StrictModel):
+    following: bool
+
+    @field_validator("following", mode="before")
+    @classmethod
+    def _validate_following(cls, value):
+        return _strict_bool(value, "following")
+
+
+class SocietyClaimCreate(StrictModel):
+    message: str
+
+    @field_validator("message", mode="before")
+    @classmethod
+    def _validate_message(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("message must be a string.")
+        value = value.strip()
+        if not 10 <= len(value) <= 1000:
+            raise ValueError("message must be 10-1000 characters.")
+        return value
+
+
+class AdminSocietiesQuery(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0)
+    q: Optional[str] = None
+
+    @field_validator("q", mode="before")
+    @classmethod
+    def _validate_q(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("q must be a string.")
+        value = value.strip()
+        if value == "":
+            return None
+        if len(value) > 100:
+            raise ValueError("q must be at most 100 characters.")
+        return value
+
+
+class AdminSocietyCreate(StrictModel):
+    name: str
+    slug: str
+    description: Optional[str] = None
+    logo_url: Optional[str] = None
+    contact_email: Optional[str] = None
+    website_url: Optional[str] = None
+    instagram_url: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    verified: bool = False
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _v_name(cls, value):
+        return _strip_required_text(value, "name", 1, 120)
+
+    @field_validator("slug", mode="before")
+    @classmethod
+    def _v_slug(cls, value):
+        return _optional_slug(value)
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def _v_description(cls, value):
+        return _optional_trimmed(value, "description", 2000)
+
+    @field_validator("logo_url", mode="before")
+    @classmethod
+    def _v_logo(cls, value):
+        return _optional_https_url(value, "logo_url")
+
+    @field_validator("contact_email", mode="before")
+    @classmethod
+    def _v_email(cls, value):
+        return _optional_email(value)
+
+    @field_validator("website_url", mode="before")
+    @classmethod
+    def _v_website(cls, value):
+        return _optional_https_url(value, "website_url")
+
+    @field_validator("instagram_url", mode="before")
+    @classmethod
+    def _v_instagram(cls, value):
+        return _optional_https_url(value, "instagram_url")
+
+    @field_validator("linkedin_url", mode="before")
+    @classmethod
+    def _v_linkedin(cls, value):
+        return _optional_https_url(value, "linkedin_url")
+
+    @field_validator("verified", mode="before")
+    @classmethod
+    def _v_verified(cls, value):
+        return _strict_bool(value, "verified")
+
+
+class AdminSocietyUpdate(StrictModel):
+    name: Optional[str] = None
+    slug: Optional[str] = None
+    description: Optional[str] = None
+    logo_url: Optional[str] = None
+    contact_email: Optional[str] = None
+    website_url: Optional[str] = None
+    instagram_url: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    verified: Optional[bool] = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _v_name(cls, value):
+        return _strip_required_text(value, "name", 1, 120)
+
+    @field_validator("slug", mode="before")
+    @classmethod
+    def _v_slug(cls, value):
+        return _optional_slug(value)
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def _v_description(cls, value):
+        return _optional_trimmed(value, "description", 2000)
+
+    @field_validator("logo_url", mode="before")
+    @classmethod
+    def _v_logo(cls, value):
+        return _optional_https_url(value, "logo_url")
+
+    @field_validator("contact_email", mode="before")
+    @classmethod
+    def _v_email(cls, value):
+        return _optional_email(value)
+
+    @field_validator("website_url", mode="before")
+    @classmethod
+    def _v_website(cls, value):
+        return _optional_https_url(value, "website_url")
+
+    @field_validator("instagram_url", mode="before")
+    @classmethod
+    def _v_instagram(cls, value):
+        return _optional_https_url(value, "instagram_url")
+
+    @field_validator("linkedin_url", mode="before")
+    @classmethod
+    def _v_linkedin(cls, value):
+        return _optional_https_url(value, "linkedin_url")
+
+    @field_validator("verified", mode="before")
+    @classmethod
+    def _v_verified(cls, value):
+        return _strict_bool(value, "verified")
+
+    @model_validator(mode="after")
+    def _require_at_least_one_field(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        return self
+
+
+class AdminClaimsQuery(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0)
+    status: str = "pending"
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _v_status(cls, value):
+        if value not in ("pending", "approved", "rejected", "all"):
+            raise ValueError("status must be one of pending, approved, rejected or all.")
+        return value
+
+
+class AdminClaimDecision(StrictModel):
+    decision: str
+    role: Optional[str] = None
+
+    @field_validator("decision", mode="before")
+    @classmethod
+    def _v_decision(cls, value):
+        if value not in ("approved", "rejected"):
+            raise ValueError("decision must be approved or rejected.")
+        return value
+
+    @field_validator("role", mode="before")
+    @classmethod
+    def _v_role(cls, value):
+        if value is None:
+            return None
+        if value not in SOCIETY_ROLES:
+            raise ValueError("role must be one of owner, editor or viewer.")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_role(self):
+        if self.decision == "rejected" and self.role is not None:
+            raise ValueError("role can only be set when approving a claim.")
+        return self
+
+
+class AdminEventsQuery(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0)
+    view: Literal["past", "upcoming", "all"] = "all"
+
+
+class AdminEventUpdate(StrictModel):
+    status: Optional[Literal["draft", "published", "cancelled", "rescheduled", "completed"]] = None
+    starts_at: Optional[datetime] = None
+    ends_at: Optional[datetime] = None
+    all_day: Optional[bool] = None
+    timezone: Optional[str] = None
+    cancelled_reason: Optional[str] = None
+    pinned_update: Optional[str] = None
+    capacity: Optional[int] = None
+    waitlist_enabled: Optional[bool] = None
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _v_status(cls, value):
+        if not isinstance(value, str) or value not in TOPIC_STATUSES:
+            raise ValueError("status must be one of draft, published, cancelled, rescheduled, completed.")
+        return value
+
+    @field_validator("starts_at", mode="before")
+    @classmethod
+    def _v_starts_at(cls, value):
+        return _parse_aware_utc(value, "starts_at")
+
+    @field_validator("ends_at", mode="before")
+    @classmethod
+    def _v_ends_at(cls, value):
+        return _parse_aware_utc(value, "ends_at")
+
+    @field_validator("all_day", mode="before")
+    @classmethod
+    def _v_all_day(cls, value):
+        return _strict_bool(value, "all_day")
+
+    @field_validator("timezone", mode="before")
+    @classmethod
+    def _v_timezone(cls, value):
+        return _validate_timezone_name(value)
+
+    @field_validator("cancelled_reason", mode="before")
+    @classmethod
+    def _v_cancelled_reason(cls, value):
+        return _optional_trimmed(value, "cancelled_reason", 500)
+
+    @field_validator("pinned_update", mode="before")
+    @classmethod
+    def _v_pinned_update(cls, value):
+        return _optional_trimmed(value, "pinned_update", 500)
+
+    @field_validator("capacity", mode="before")
+    @classmethod
+    def _v_capacity(cls, value):
+        return _optional_capacity(value)
+
+    @field_validator("waitlist_enabled", mode="before")
+    @classmethod
+    def _v_waitlist_enabled(cls, value):
+        return _strict_bool(value, "waitlist_enabled")
+
+    @model_validator(mode="after")
+    def _require_at_least_one_field(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        return self
 
 
 def _first_validation_message(error: ValidationError) -> str:

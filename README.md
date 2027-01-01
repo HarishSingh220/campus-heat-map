@@ -7,9 +7,18 @@ a public profile with a reputation score.
 ## Features
 
 - **Campus newspaper home page** with the latest events and forum activity.
-- **Events forum** — verified accounts can post events (name, description, host,
-  society/committee, venue pin). Signed-in readers can comment and react with
-  emojis; authors can delete their own topics and comments.
+- **Events forum** — verified accounts and official society editors can post
+  events with a start/end time, timezone, venue pin, optional capacity and
+  waitlist. Readers browse Upcoming and Past tabs, download `.ics` calendar
+  files, RSVP Going / Interested / Not going, and see public headcounts only;
+  organizers can open the private attendee list.
+- **Official societies** at `/societies` — directory and profile pages with
+  verified badge, links, follower count, upcoming/past events, and a claim flow
+  reviewed from the copy desk. Owners and editors can post and edit events for
+  their society.
+- **Event lifecycle** — society editors and authors can edit notices, cancel
+  with a reason, reschedule with a “rescheduled from” stamp, and pin an update.
+  Cancelled notices stay visible with a stamp but leave the Upcoming list.
 - **Profile** at `/profile` — display name, avatar, bio, joined date, reaction
   history and reputation.
 - **Reputation** — `profiles.reputation` (`0`–`1,000,000`, default `0`), returned
@@ -18,8 +27,9 @@ a public profile with a reputation score.
   restricted to `@nsut.ac.in`; email/password sign-up and sign-in are disabled.
 - **Hidden admin copy desk** at `/copy-desk/<ADMIN_PANEL_KEY>` — search, inspect
   and edit every reader profile (display name, avatar, bio, verified flag,
-  reputation). Protected by server-side URL key, allowlisted account, desk
-  password and a short-lived admin token, with an audit log.
+  reputation), create/verify societies, approve or reject society claims, and
+  override event status or dates. Protected by server-side URL key, allowlisted
+  account, desk password and a short-lived admin token, with an audit log.
 - **3D campus map** static assets in `frontend/public/nsut-3d-map/`.
 
 ## Stack
@@ -64,6 +74,9 @@ Migrations
 `20261230000005_reputation.sql` through `20261230000008_auth_data_layer.sql`
 add reputation, the admin functions/audit log, provider/domain signup
 restrictions and the data-layer identity guard.
+`20270101000009_societies_events.sql` adds societies, memberships, claims,
+followers, event dates/status/capacity and RSVP RPCs. It is applied to the hosted
+Supabase project (2027-01-01).
 
 In the hosted Supabase dashboard:
 
@@ -158,8 +171,9 @@ the desk password on the hidden route. The API verifies the Werkzeug hash and
 returns a short-lived HS256 admin token bound to the account; the UI stores it
 in `sessionStorage` and sends it as `X-Admin-Token` on admin requests. Admin
 database operations use server-side service-role RPCs (`admin_list_users`,
-`admin_update_profile`) and write to `public.admin_audit_log`. Restart the
-backend after changing env values.
+`admin_update_profile`) and service-role REST calls for societies, claims and
+event overrides, and write to `public.admin_audit_log`. Restart the backend
+after changing env values.
 
 ## API overview
 
@@ -172,15 +186,28 @@ All endpoints except `GET /api/health` require
 | GET | `/api/health` | public |
 | GET, PATCH | `/api/me` | profile details (includes `reputation`) / update `display_name`, `avatar_url`, `bio` |
 | GET | `/api/me/reactions` | topics the caller reacted to (`limit`, `offset`) |
-| GET | `/api/forum/topics` | list topics (`limit`, `offset`) |
-| POST | `/api/forum/topics` | verified accounts only; event + venue location |
-| GET, DELETE | `/api/forum/topics/<id>` | detail + comments / delete own topic |
+| GET | `/api/forum/topics` | list topics (`limit`, `offset`, `view=upcoming\|past\|all`); includes RSVP aggregates and permissions |
+| POST | `/api/forum/topics` | verified authors or society owners/editors; event dates, lifecycle fields, optional capacity/waitlist |
+| GET, PATCH, DELETE | `/api/forum/topics/<id>` | detail + comments / edit, cancel, reschedule, pin / delete own topic |
+| GET | `/api/forum/topics/<id>/calendar.ics` | authenticated `.ics` calendar download |
+| PUT, DELETE | `/api/forum/topics/<id>/rsvp` | set Going / Interested / Not going or clear your RSVP |
+| GET | `/api/forum/topics/<id>/attendees` | organizer-only attendee list |
 | POST | `/api/forum/topics/<id>/comments` | comment on a topic |
 | DELETE | `/api/forum/comments/<id>` | delete own comment |
 | PUT, DELETE | `/api/forum/topics/<id>/reactions/<emoji>` | add / remove emoji reaction |
+| GET | `/api/societies` | list societies (`limit`, `offset`) with follower counts and your membership/claim state |
+| GET | `/api/societies/<slug>` | society profile with upcoming and past events |
+| PUT | `/api/societies/<slug>/follow` | follow/unfollow a verified society |
+| POST | `/api/societies/<slug>/claims` | request owner/editor access to a society |
 | POST | `/api/admin/session` | allowlisted account + desk password → short-lived admin token |
 | GET | `/api/admin/users` | admin token required via `X-Admin-Token`; search/paginate readers |
 | PATCH | `/api/admin/users/<id>` | admin token required; edit profile fields, verified flag, reputation |
+| GET, POST | `/api/admin/societies` | list / create societies |
+| PATCH | `/api/admin/societies/<id>` | edit society details and verified status |
+| GET | `/api/admin/society-claims` | list claim requests (`status`, `limit`, `offset`) |
+| PATCH | `/api/admin/society-claims/<id>` | approve/reject a claim and grant a society role |
+| GET | `/api/admin/events` | list events across statuses (`view`, `limit`, `offset`) |
+| PATCH | `/api/admin/events/<id>` | admin override for event status/dates/lifecycle fields |
 
 Allowed reactions: 👍 ❤️ 😂 🎉 🔥 👀 😮 😢.
 

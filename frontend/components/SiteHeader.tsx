@@ -26,6 +26,7 @@ const DRAWER_ITEMS = [
   { href: "/feed", label: "Feed", note: "Ongoing & upcoming events" },
   { href: "/peers", label: "Peers", note: "Friends on the map" },
   { href: "/forum", label: "Forum", note: "Verified notices & threads" },
+  { href: "/societies", label: "Societies", note: "Clubs, societies & their events" },
   { href: "/profile", label: "Profile", note: "Settings & reactions" },
 ] as const;
 

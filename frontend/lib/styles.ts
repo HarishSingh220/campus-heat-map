@@ -114,13 +114,16 @@ export const FIELD_LABEL =
 // Shared control chrome: ink border, newsprint fill, faded placeholder,
 // stamp-red focus ring (2px offset) and stamp-red invalid border.
 const FIELD_CONTROL =
-  "block w-full appearance-none border-2 border-ink bg-newsprint px-3 py-[0.65rem] text-base/[1.45] text-ink placeholder:text-faded placeholder:opacity-[0.85] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stamp aria-invalid:border-stamp";
+  "block w-full border-2 border-ink bg-newsprint px-3 py-[0.65rem] text-base/[1.45] text-ink placeholder:text-faded placeholder:opacity-[0.85] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-stamp aria-invalid:border-stamp";
 
 // Single-line input, 2.9rem tall.
-export const FIELD_INPUT = `${FIELD_CONTROL} min-h-[2.9rem]`;
+export const FIELD_INPUT = `${FIELD_CONTROL} min-h-[2.9rem] appearance-none`;
 
 // Textarea: same chrome, 8rem minimum height and vertical-only resize.
-export const FIELD_TEXTAREA = `${FIELD_CONTROL} min-h-32 resize-y`;
+export const FIELD_TEXTAREA = `${FIELD_CONTROL} min-h-32 resize-y appearance-none`;
+
+// Select: same chrome, native dropdown arrow kept for clarity.
+export const FIELD_SELECT = `${FIELD_CONTROL} min-h-[2.9rem] pr-2`;
 
 // Helper text under a field (faded, 0.88rem).
 export const FIELD_HINT = "mt-[0.35rem] text-[0.88rem]/[1.45] text-faded";

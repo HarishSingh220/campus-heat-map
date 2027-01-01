@@ -36,6 +36,21 @@ export const DEFAULT_CAMPUS = {
 
 export const PAGE_SIZE = 20;
 
+/** Default event timezone and common suggestions for the timezone field. */
+export const DEFAULT_EVENT_TIMEZONE = "Asia/Kolkata";
+
+export const TIMEZONE_SUGGESTIONS = [
+  "Asia/Kolkata",
+  "Asia/Dubai",
+  "Asia/Singapore",
+  "Europe/London",
+  "Europe/Berlin",
+  "America/New_York",
+  "America/Los_Angeles",
+  "Australia/Sydney",
+  "UTC",
+] as const;
+
 /**
  * Character caps mirrored from backend/app/schemas.py and the CHECK
  * constraints in supabase/migrations (profiles, forum_topics, forum_comments).
