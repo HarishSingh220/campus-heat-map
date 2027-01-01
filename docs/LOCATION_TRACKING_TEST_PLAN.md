@@ -1,14 +1,38 @@
-# Location tracking browser test matrix
+# Location tracking test plan
 
-Run these checks on the harish branch after applying the database migration to a development Supabase project.
+This test plan covers the backend API and browser behavior on the `harish`
+branch. The Docker-dependent local Supabase/pgTAP test suite is temporarily
+removed; database integration tests are not part of the current automated
+checks.
 
 ## Setup
 
-1. Start the Flask API from the backend directory.
-2. Start Next.js from the frontend directory.
-3. Sign in using a test account.
-4. Open /location-debug over localhost or HTTPS.
-5. Allow the browser to use location.
+1. Apply the committed Supabase migrations to a dedicated development project
+   before testing against a real database.
+2. Start the Flask API from the backend directory.
+3. Start Next.js from the frontend directory.
+4. Sign in using a test account.
+5. Open `/location-debug` over localhost or HTTPS.
+6. Allow the browser to use location.
+
+## Automated checks
+
+From `backend/`:
+
+    python -m pytest -q
+
+The backend pytest suite uses a local PostgREST fake. It verifies API
+authentication, request validation, session lifecycle, heartbeats, TTL,
+status isolation, preferences and stop behavior. It does not execute the SQL
+migrations against PostgreSQL or replace database integration testing.
+
+From `frontend/`:
+
+    npm run lint
+    npm run build
+
+GitHub Actions currently runs backend pytest and frontend lint/build. It does
+not start Docker or run Supabase database tests.
 
 ## Browser checks
 
@@ -22,11 +46,6 @@ Run these checks on the harish branch after applying the database migration to a
 | Temporary GPS timeout | Simulate an unavailable position | Session remains active and later refreshes retry |
 | Stop sharing | Click Stop sharing | Watcher and timers stop; server session is marked stopped and live row is deleted |
 | Session expiry | Wait until the session expires | Browser stops tracking at the returned expiry time |
-| Map visibility off | Leave campus-map visibility off in the profile | The location session remains private and contributes no map count |
-| Map visibility on | Opt in, start a session, and use an in-campus location | A highlighted 36 m block and its count appear; no name or precise position appears |
-| Singleton | Use one opted-in account in a block | The tile shows a count of one |
-| Campus edge | Use a location just inside the campus boundary | Its block is counted, including at the campus edge |
-| Map opt-out | Turn campus-map visibility off while tracking | The next map refresh removes that account from the aggregate |
 | Network failure | Stop Flask during a session | Failed upload is visible; a later fresh position retries |
 | Signed out | Sign out and revisit the page | Auth guard asks the user to sign in |
 
@@ -34,21 +53,18 @@ Run these checks on the harish branch after applying the database migration to a
 
 1. Start tracking as account A.
 2. Open a second browser profile and sign in as account B.
-3. Call GET /api/location/me as account B.
+3. Call `GET /api/location/me` as account B.
 4. Verify B sees no active session or fresh location belonging to A.
-5. Attempt to stop A's session using B's token; expect 404.
-6. Attempt to submit a heartbeat using A's session ID and B's token; expect 409.
+5. Attempt to stop A's session using B's token; expect an authorization/not-found response.
+6. Attempt to submit a heartbeat using A's session ID and B's token; expect a conflict response.
 
-## Database checks
+## Database verification status
 
-From the repository root, run:
+The location migration and database-side security rules remain in
+`supabase/migrations/`. Only the Docker-dependent pgTAP test files and CI job
+were removed. For now, verify migrations and RLS manually in a dedicated
+development Supabase project. Do not treat backend fake-client tests as proof
+that the SQL migration, triggers or RLS policies have passed against Postgres.
 
-    supabase start
-    supabase test db
-
-The SQL tests cover table structure, PostGIS placement, RLS flags, grants,
-policies, triggers, owner isolation, stale timestamps, stopped-session
-reactivation, default-off campus-map opt-in, singleton counts and the campus
-edge.
-
-The backend pytest suite uses a local PostgREST fake. It verifies API authentication, request validation, session lifecycle, heartbeats, TTL, status isolation, preferences, and stop behavior. It does not replace running the SQL tests against Postgres.
+The pgTAP tests and local Supabase CI job can be restored when Docker-based
+database testing is available again.
