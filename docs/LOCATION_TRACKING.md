@@ -1,6 +1,7 @@
-# Core 1 location tracking
+# Temporary location tracking and campus map counts
 
-This branch adds the first map-independent location infrastructure slice.
+Location sharing is temporary and opt-in. The campus map can show anonymous
+counts in coarse grid blocks without exposing names or precise coordinates.
 
 ## Flow
 
@@ -19,20 +20,39 @@ No permanent trail of location updates is stored.
 - PUT /api/location/heartbeat — submit the latest latitude, longitude, accuracy and capture timestamp.
 - DELETE /api/location/sessions/{session_id} — stop a session and clear its current location.
 - GET /api/location/me — read the caller's own session and preference status.
-- PUT /api/location/preferences — set anonymous heatmap participation separately from friend sharing.
+- GET /api/location/map-counts — read aggregated campus grid-block counts.
+- PUT /api/location/preferences — independently set heatmap and campus-map participation.
 
 All endpoints require a valid Supabase access token.
 
 ## Database
 
-The migration creates location_preferences, location_sharing_sessions and live_locations. PostGIS is installed in the extensions schema. Row Level Security limits precise coordinates and session data to the owning user. The heatmap preference defaults to false.
+The location-tracking migration creates location_preferences, location_sharing_sessions and live_locations. The campus-map migration adds a separate `global_map_opt_in` preference, defaulting to false.
+
+Precise locations and session data remain owner-only under Row Level Security.
+The map RPC aggregates fresh positions inside the database into stable 36 m
+blocks (aligned to four existing 18 m grid cells) and returns only tile indices
+and a count. It includes a count of one. The database checks the actual campus
+boundary, including its edge, and excludes stopped, expired, stale or
+non-opted-in positions. No names, user IDs, exact coordinates or timestamps
+are returned to map clients.
+
+A count of one still reveals someone's approximate area. The profile setting
+explains this and can be turned off at any time; map visibility is independent
+from heatmap contribution.
 
 ## Local testing
 
-Run the existing Flask API and Next.js frontend. Sign in, then open /location-debug. Start a 30-minute test session and check the browser position, upload counters and API acknowledgements.
+Run the Flask API and Next.js frontend. Sign in and enable campus-map visibility
+from your profile. Start a temporary location session at `/location-debug`;
+fresh opted-in positions inside campus appear as a highlighted block and count on the
+homepage or at `/campus-map`. Counts refresh periodically and disappear when
+their position expires or sharing is stopped.
 
 Browser geolocation requires HTTPS (localhost is allowed) and permission. This web implementation is foreground/session based; it does not promise background location updates after a tab is suspended or closed.
 
 ## Database migration
 
-The migration file is committed to the repository but is not applied to the hosted Supabase project by this change. Apply migrations in order in a development environment before testing against the live database.
+The migrations are committed to the repository but are not applied to the
+hosted Supabase project by this change. Apply migrations in order in a
+development environment before testing against the live database.

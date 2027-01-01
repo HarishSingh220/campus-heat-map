@@ -343,4 +343,13 @@ class LocationHeartbeat(StrictModel):
 
 
 class LocationPreferenceUpdate(StrictModel):
-    heatmap_opt_in: StrictBool
+    heatmap_opt_in: Optional[StrictBool] = None
+    global_map_opt_in: Optional[StrictBool] = None
+
+    @model_validator(mode="after")
+    def _require_at_least_one_preference(self):
+        if not self.model_fields_set or any(
+            getattr(self, field) is None for field in self.model_fields_set
+        ):
+            raise ValueError("At least one location preference must be provided.")
+        return self

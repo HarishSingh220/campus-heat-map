@@ -17,7 +17,7 @@ from ..schemas import (
 )
 from ..services.location_service import (
     create_session, get_location_status, save_heartbeat, stop_session,
-    update_heatmap_preference,
+    get_location_map_counts, update_location_preferences,
 )
 from ..supabase import get_client
 
@@ -288,6 +288,13 @@ def get_my_location_status():
     return jsonify(get_location_status(get_client(), g.user_id))
 
 
+@bp.get("/api/location/map-counts")
+@limiter.limit(WRITE_RATE_LIMIT)
+@require_user
+def get_campus_map_counts():
+    return jsonify({"tiles": get_location_map_counts(get_client())})
+
+
 @bp.post("/api/location/sessions")
 @limiter.limit(WRITE_RATE_LIMIT)
 @require_user
@@ -329,5 +336,7 @@ def stop_location_sharing_session(session_id):
 @require_user
 def set_location_preferences():
     body = parse_body(LocationPreferenceUpdate)
-    preference = update_heatmap_preference(get_client(), g.user_id, body.heatmap_opt_in)
+    preference = update_location_preferences(
+        get_client(), g.user_id, body.model_dump(exclude_unset=True)
+    )
     return jsonify({"preferences": preference})

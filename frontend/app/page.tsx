@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { FrontPageMotion } from "@/components/FrontPageMotion";
+import { CampusMapFrame } from "@/components/CampusMapFrame";
 import { HomeAuthActions } from "@/components/HomeAuthActions";
 import { PressReveal } from "@/components/PressReveal";
 import { Stamp } from "@/components/Stamp";
@@ -78,7 +79,7 @@ const EDITION_SPREADS = [
     eyebrow: "Place",
     title: "Start with where.",
     body: "Search campus buildings and grid squares in the live 3D map.",
-    href: "/nsut-3d-map/index.html",
+    href: "/campus-map",
     action: "Open the campus map",
   },
   {
@@ -226,18 +227,11 @@ export default function HomePage() {
               id="campus-map"
               className="mt-8 min-w-0 sm:mt-10"
             >
-              <div className="overflow-hidden border-2 border-ink bg-newsprint-dim shadow-primary">
-                <iframe
-                  src="/nsut-3d-map/index.html"
-                  title="Interactive 3D map of the NSUT Dwarka campus"
-                  loading="eager"
-                  className="block h-[24rem] w-full bg-newsprint-dim sm:h-[30rem] lg:h-[34rem]"
-                />
-              </div>
+              <CampusMapFrame />
             </figure>
             <div className="mt-6 flex justify-center">
               <a
-                href="/nsut-3d-map/index.html"
+                href="/campus-map"
                 className={buttonClass("primary")}
               >
                 Explore the full map

@@ -20,6 +20,7 @@ class LocationDB:
         self.sessions = []
         self.locations = []
         self.preferences = []
+        self.map_counts = []
 
 
 class LocationClient:
@@ -86,6 +87,8 @@ class LocationClient:
     def post(self, path, payload=None, params=None, headers=None):
         table = self._table(path)
         payload = dict(payload or {})
+        if table == "rpc/location_map_counts":
+            return [dict(row) for row in self.db.map_counts]
         if payload.get("user_id") != self.user_id:
             from app.errors import ApiError
             raise ApiError("forbidden", "Forbidden.", 403)
@@ -101,7 +104,12 @@ class LocationClient:
             }
             self.db.sessions.append(row)
         elif table == "location_preferences":
-            row = {**payload, "updated_at": iso()}
+            row = {
+                "heatmap_opt_in": False,
+                "global_map_opt_in": False,
+                **payload,
+                "updated_at": iso(),
+            }
             self.db.preferences.append(row)
         elif table == "live_locations":
             active = next(
@@ -196,6 +204,12 @@ def send_heartbeat(client, session_id, *, token=TOKEN_A, captured_at=None, **ove
 )
 def test_all_location_endpoints_require_auth(client, method, path, body):
     response = getattr(client, method)(path, json=body)
+    assert response.status_code == 401
+    assert response.get_json()["error"]["code"] == "unauthorized"
+
+
+def test_map_counts_require_auth(client):
+    response = client.get("/api/location/map-counts")
     assert response.status_code == 401
     assert response.get_json()["error"]["code"] == "unauthorized"
 
@@ -419,9 +433,71 @@ def test_heatmap_preference_can_be_enabled_and_disabled_without_location_sharing
     assert client.get("/api/location/me", headers=auth(TOKEN_A)).get_json()["active_session"] is None
 
 
+def test_global_map_preference_is_independent_and_defaults_off(app, client):
+    db = install_location_client(app)
+
+    enabled = client.put(
+        "/api/location/preferences",
+        headers=auth(TOKEN_A),
+        json={"global_map_opt_in": True},
+    )
+    assert enabled.status_code == 200
+    assert enabled.get_json()["preferences"]["global_map_opt_in"] is True
+    assert enabled.get_json()["preferences"]["heatmap_opt_in"] is False
+
+    disabled = client.put(
+        "/api/location/preferences",
+        headers=auth(TOKEN_A),
+        json={"global_map_opt_in": False},
+    )
+    assert disabled.status_code == 200
+    assert disabled.get_json()["preferences"]["global_map_opt_in"] is False
+    assert len(db.preferences) == 1
+
+
+def test_map_counts_return_only_aggregated_tile_data(app, client):
+    db = install_location_client(app)
+    db.map_counts = [{
+        "tile_x": 14,
+        "tile_z": 16,
+        "people_count": 1,
+        "user_id": USER_A_ID,
+        "location": "POINT(77.0382 28.6108)",
+        "display_name": "must not be returned",
+    }]
+
+    response = client.get("/api/location/map-counts", headers=auth(TOKEN_A))
+
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "tiles": [{"tile_x": 14, "tile_z": 16, "count": 1}],
+    }
+
+
+def test_map_counts_reject_malformed_aggregation_rows(app, client):
+    db = install_location_client(app)
+    db.map_counts = [{"tile_x": -1, "tile_z": 16, "people_count": 1}]
+
+    response = client.get("/api/location/map-counts", headers=auth(TOKEN_A))
+
+    assert response.status_code == 500
+    assert response.get_json()["error"]["code"] == "internal_error"
+
+
 def test_heatmap_preference_rejects_non_boolean_and_unknown_fields(app, client):
     install_location_client(app)
     for payload in ({"heatmap_opt_in": "yes"}, {"heatmap_opt_in": True, "user_id": USER_A_ID}, {}):
+        response = client.put("/api/location/preferences", headers=auth(TOKEN_A), json=payload)
+        assert response.status_code == 422
+
+
+def test_global_map_preference_rejects_non_boolean_and_unknown_fields(client, app):
+    install_location_client(app)
+    for payload in (
+        {"global_map_opt_in": "yes"},
+        {"global_map_opt_in": True, "user_id": USER_A_ID},
+        {"global_map_opt_in": None},
+    ):
         response = client.put("/api/location/preferences", headers=auth(TOKEN_A), json=payload)
         assert response.status_code == 422
 

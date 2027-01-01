@@ -14,6 +14,8 @@ import {
 } from './campus_osm_data.js';
 import {
   GRID_SIZE,
+  GRID_ORIGIN_X,
+  GRID_ORIGIN_Z,
   GRID_SQUARES,
   ENRICHED_BUILDINGS,
   getBlockInfo,
@@ -516,6 +518,110 @@ function initMap() {
   campusMesh.position.y = -3.76;
   campusMesh.receiveShadow = true;
   scene.add(campusMesh);
+
+  const crowdHighlightGroup = new THREE.Group();
+  scene.add(crowdHighlightGroup);
+  const crowdLabels = [];
+  let hoveredCrowdTile = null;
+  let pinnedCrowdTile = null;
+  let crowdDataKey = '';
+
+  function setMapCrowdTiles(tiles) {
+    if (!Array.isArray(tiles) || tiles.length > 1000) return;
+    const seen = new Set();
+    const validTiles = [];
+    for (const tile of tiles) {
+      if (
+        !tile ||
+        !Number.isSafeInteger(tile.tile_x) ||
+        !Number.isSafeInteger(tile.tile_z) ||
+        !Number.isSafeInteger(tile.count) ||
+        tile.tile_x < 0 ||
+        tile.tile_x > 63 ||
+        tile.tile_z < 0 ||
+        tile.tile_z > 63 ||
+        tile.count < 1 ||
+        tile.count > 100000
+      ) {
+        return;
+      }
+      const key = `${tile.tile_x}:${tile.tile_z}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      validTiles.push({
+        tile_x: tile.tile_x,
+        tile_z: tile.tile_z,
+        count: tile.count
+      });
+    }
+
+    validTiles.sort((a, b) => a.tile_x - b.tile_x || a.tile_z - b.tile_z);
+    const nextKey = validTiles.map((tile) =>
+      `${tile.tile_x}:${tile.tile_z}:${tile.count}`
+    ).join('|');
+    if (nextKey === crowdDataKey) return;
+    crowdDataKey = nextKey;
+    hoveredCrowdTile = null;
+    pinnedCrowdTile = null;
+    canvas.classList.remove('has-crowd-target');
+
+    for (const child of [...crowdHighlightGroup.children]) {
+      crowdHighlightGroup.remove(child);
+      child.geometry.dispose();
+      child.material.dispose();
+    }
+    for (const item of crowdLabels) item.el.remove();
+    crowdLabels.length = 0;
+
+    for (const tile of validTiles) {
+      const x = GRID_ORIGIN_X + tile.tile_x * GRID_SIZE * 2 + GRID_SIZE;
+      const z = GRID_ORIGIN_Z + tile.tile_z * GRID_SIZE * 2 + GRID_SIZE;
+      const highlight = new THREE.Mesh(
+        new THREE.PlaneGeometry(GRID_SIZE * 2 - 0.6, GRID_SIZE * 2 - 0.6),
+        new THREE.MeshBasicMaterial({
+          color: PALETTE.highwayYellow,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false,
+          depthTest: false,
+          side: THREE.DoubleSide
+        })
+      );
+      highlight.rotation.x = -Math.PI / 2;
+      highlight.position.set(x, 0.62, z);
+      highlight.renderOrder = 50;
+      crowdHighlightGroup.add(highlight);
+
+      const borderPoints = [
+        new THREE.Vector3(x - 17.7, 0.82, z - 17.7),
+        new THREE.Vector3(x + 17.7, 0.82, z - 17.7),
+        new THREE.Vector3(x + 17.7, 0.82, z + 17.7),
+        new THREE.Vector3(x - 17.7, 0.82, z + 17.7)
+      ];
+      const border = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(borderPoints),
+        new THREE.LineBasicMaterial({ color: '#8f2418', depthTest: false })
+      );
+      border.renderOrder = 51;
+      crowdHighlightGroup.add(border);
+
+      const label = document.createElement('div');
+      label.className = 'map-count-tag';
+      label.textContent = `${tile.count} ${tile.count === 1 ? 'person' : 'people'}`;
+      label.title = 'Click or hover over this highlighted block to see its count';
+      labelsLayer.appendChild(label);
+      crowdLabels.push({
+        tile_x: tile.tile_x,
+        tile_z: tile.tile_z,
+        x,
+        z,
+        count: tile.count,
+        vec: new THREE.Vector3(),
+        el: label,
+        halfWidth: label.offsetWidth / 2
+      });
+    }
+  }
 
   // Crisp subtle paved plaza pads directly under dense building clusters (academic core, hostels, SAC/APJ, Gate 1)
   const plazaMat = new THREE.MeshStandardMaterial({ color: PALETTE.campusPlaza, roughness: 0.94, metalness: 0 });
@@ -1869,10 +1975,44 @@ function initMap() {
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hitPt = new THREE.Vector3();
 
-  function pickBuildingOrSquare(clientX, clientY) {
-    ndc.x = (clientX / window.innerWidth) * 2 - 1;
-    ndc.y = -(clientY / window.innerHeight) * 2 + 1;
+  function setRayFromPointer(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+    ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ndc, getActiveCamera());
+    return true;
+  }
+
+  function getCrowdTileAt(clientX, clientY) {
+    if (
+      !setRayFromPointer(clientX, clientY) ||
+      !raycaster.ray.intersectPlane(groundPlane, hitPt)
+    ) {
+      return null;
+    }
+    return crowdLabels.find(
+      (tile) =>
+        Math.abs(hitPt.x - tile.x) < GRID_SIZE &&
+        Math.abs(hitPt.z - tile.z) < GRID_SIZE
+    ) || null;
+  }
+
+  function updateCrowdHover(clientX, clientY) {
+    hoveredCrowdTile = getCrowdTileAt(clientX, clientY);
+    canvas.classList.toggle('has-crowd-target', Boolean(hoveredCrowdTile));
+  }
+
+  function pickBuildingOrSquare(clientX, clientY) {
+    const crowdTile = getCrowdTileAt(clientX, clientY);
+    if (crowdTile) {
+      pinnedCrowdTile = crowdTile;
+      hoveredCrowdTile = crowdTile;
+      canvas.classList.add('has-crowd-target');
+      return;
+    }
+    pinnedCrowdTile = null;
+    if (!setRayFromPointer(clientX, clientY)) return;
     const hits = raycaster.intersectObjects(pickMeshes, false);
     if (hits.length) {
       const info = hits[0].object.userData;
@@ -1914,7 +2054,10 @@ function initMap() {
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (!pointers.has(e.pointerId)) return;
+    if (!pointers.has(e.pointerId)) {
+      updateCrowdHover(e.clientX, e.clientY);
+      return;
+    }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (pointers.size === 1 && lastSingle) {
@@ -1951,6 +2094,7 @@ function initMap() {
       lastPinch = null;
       tapStart = null;
       canvas.classList.remove('is-dragging');
+      updateCrowdHover(e.clientX, e.clientY);
     } else if (pointers.size === 1) {
       const rem = Array.from(pointers.values())[0];
       lastSingle = { x: rem.x, y: rem.y };
@@ -1959,6 +2103,10 @@ function initMap() {
   }
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', () => {
+    hoveredCrowdTile = null;
+    canvas.classList.remove('has-crowd-target');
+  });
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -1989,6 +2137,16 @@ function initMap() {
     renderer.setSize(w, h, false);
   });
 
+  window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin || event.source !== window.parent) return;
+    if (event.data?.type === 'campus-map:request-ready') {
+      window.parent.postMessage({ type: 'campus-map:ready' }, window.location.origin);
+      return;
+    }
+    if (event.data?.type !== 'campus-map:counts') return;
+    setMapCrowdTiles(event.data.tiles);
+  });
+
   // Expose tiny QA helper
   window.__nsutMap = {
     setView(v) { Object.assign(state, v); flyTarget = null; updateCamera(); },
@@ -2005,6 +2163,7 @@ function initMap() {
         campusBuildings: EXACT_BUILDINGS.length,
         gridSize: GRID_SIZE,
         gridSquares: GRID_SQUARES.length,
+        crowdTiles: crowdLabels.length,
         selectedSquare: selectedSquare ? selectedSquare.code : null,
         showGrid,
         showLabels,
@@ -2033,6 +2192,39 @@ function initMap() {
     // 2. Clean de-cluttered block name tags (offset +14px below pin tip so major blocks ALWAYS show their name!)
     const showMinor = state.dist < 420;
     const placed = [...pinRects];
+    for (const item of crowdLabels) {
+      if (item !== pinnedCrowdTile && item !== hoveredCrowdTile) {
+        item.el.style.display = 'none';
+        continue;
+      }
+      item.vec.set(item.x, 14, item.z).project(cam);
+      if (
+        item.vec.z > 1 ||
+        item.vec.x < -0.94 ||
+        item.vec.x > 0.94 ||
+        item.vec.y < -0.92 ||
+        item.vec.y > 0.90
+      ) {
+        item.el.style.display = 'none';
+        continue;
+      }
+      const px = (item.vec.x * 0.5 + 0.5) * w;
+      const py = (-item.vec.y * 0.5 + 0.5) * h;
+      const halfWidth = item.halfWidth;
+      const halfHeight = 12;
+      if (px - halfWidth < 8 || px + halfWidth > w - 8 || py - halfHeight < 8 || py + halfHeight > h - 8) {
+        item.el.style.display = 'none';
+        continue;
+      }
+      if (px - halfWidth < 385 && py - halfHeight < 62) {
+        item.el.style.display = 'none';
+        continue;
+      }
+      placed.push([px - halfWidth, py - halfHeight, px + halfWidth, py + halfHeight]);
+      item.el.style.display = 'block';
+      item.el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+
     for (const item of blockLabelEls) {
       if (!showLabels || (!item.major && !showMinor)) {
         item.el.style.display = 'none';
@@ -2158,6 +2350,9 @@ function initMap() {
 
   updateCamera();
   requestAnimationFrame(animate);
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: 'campus-map:ready' }, window.location.origin);
+  }
 }
 
 initMap();

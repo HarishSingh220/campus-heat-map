@@ -150,21 +150,25 @@ def stop_session(client, user_id: str, session_id: str) -> None:
     )
 
 
-def update_heatmap_preference(client, user_id: str, heatmap_opt_in: bool) -> dict:
+def update_location_preferences(client, user_id: str, updates: dict) -> dict:
     existing = client.get(
         "/location_preferences",
-        params={"user_id": "eq." + user_id, "select": "user_id,heatmap_opt_in,updated_at", "limit": "1"},
+        params={
+            "user_id": "eq." + user_id,
+            "select": "user_id,heatmap_opt_in,global_map_opt_in,updated_at",
+            "limit": "1",
+        },
     )
     if first_row(existing) is None:
         result = client.post(
             "/location_preferences",
-            {"user_id": user_id, "heatmap_opt_in": heatmap_opt_in},
+            {"user_id": user_id, **updates},
             headers={"Prefer": "return=representation"},
         )
     else:
         result = client.patch(
             "/location_preferences",
-            {"heatmap_opt_in": heatmap_opt_in},
+            updates,
             params={"user_id": "eq." + user_id},
             headers={"Prefer": "return=representation"},
         )
@@ -174,11 +178,44 @@ def update_heatmap_preference(client, user_id: str, heatmap_opt_in: bool) -> dic
     return row
 
 
+def get_location_map_counts(client) -> list[dict]:
+    rows = client.post("/rpc/location_map_counts", {})
+    if not isinstance(rows, list):
+        raise ApiError("internal_error", "Could not load campus map counts.", 500)
+
+    tiles = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ApiError("internal_error", "Could not load campus map counts.", 500)
+        tile_x = row.get("tile_x")
+        tile_z = row.get("tile_z")
+        people_count = row.get("people_count")
+        if (
+            type(tile_x) is not int
+            or type(tile_z) is not int
+            or type(people_count) is not int
+            or not 0 <= tile_x <= 63
+            or not 0 <= tile_z <= 63
+            or people_count < 1
+        ):
+            raise ApiError("internal_error", "Could not load campus map counts.", 500)
+        tiles.append({
+            "tile_x": tile_x,
+            "tile_z": tile_z,
+            "count": people_count,
+        })
+    return tiles
+
+
 def get_location_status(client, user_id: str) -> dict:
     now = utc_now()
     preferences = client.get(
         "/location_preferences",
-        params={"user_id": "eq." + user_id, "select": "user_id,heatmap_opt_in,updated_at", "limit": "1"},
+        params={
+            "user_id": "eq." + user_id,
+            "select": "user_id,heatmap_opt_in,global_map_opt_in,updated_at",
+            "limit": "1",
+        },
     )
     sessions = client.get(
         "/location_sharing_sessions",

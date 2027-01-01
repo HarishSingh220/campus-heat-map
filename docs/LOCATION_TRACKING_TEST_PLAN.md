@@ -22,6 +22,11 @@ Run these checks on the harish branch after applying the database migration to a
 | Temporary GPS timeout | Simulate an unavailable position | Session remains active and later refreshes retry |
 | Stop sharing | Click Stop sharing | Watcher and timers stop; server session is marked stopped and live row is deleted |
 | Session expiry | Wait until the session expires | Browser stops tracking at the returned expiry time |
+| Map visibility off | Leave campus-map visibility off in the profile | The location session remains private and contributes no map count |
+| Map visibility on | Opt in, start a session, and use an in-campus location | A highlighted 36 m block and its count appear; no name or precise position appears |
+| Singleton | Use one opted-in account in a block | The tile shows a count of one |
+| Campus edge | Use a location just inside the campus boundary | Its block is counted, including at the campus edge |
+| Map opt-out | Turn campus-map visibility off while tracking | The next map refresh removes that account from the aggregate |
 | Network failure | Stop Flask during a session | Failed upload is visible; a later fresh position retries |
 | Signed out | Sign out and revisit the page | Auth guard asks the user to sign in |
 
@@ -41,6 +46,9 @@ From the repository root, run:
     supabase start
     supabase test db
 
-The SQL tests cover table structure, PostGIS placement, RLS flags, grants, policies, triggers, owner isolation, stale timestamps, and stopped-session reactivation.
+The SQL tests cover table structure, PostGIS placement, RLS flags, grants,
+policies, triggers, owner isolation, stale timestamps, stopped-session
+reactivation, default-off campus-map opt-in, singleton counts and the campus
+edge.
 
 The backend pytest suite uses a local PostgREST fake. It verifies API authentication, request validation, session lifecycle, heartbeats, TTL, status isolation, preferences, and stop behavior. It does not replace running the SQL tests against Postgres.

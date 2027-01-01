@@ -314,13 +314,35 @@ export interface LocationHeartbeatInput {
 export interface LocationPreference {
   user_id: string;
   heatmap_opt_in: boolean;
+  global_map_opt_in: boolean;
   updated_at: string;
+}
+
+export interface LocationPreferenceUpdate {
+  heatmap_opt_in?: boolean;
+  global_map_opt_in?: boolean;
+}
+
+export interface CampusMapTile {
+  tile_x: number;
+  tile_z: number;
+  count: number;
 }
 
 export interface LocationStatusResponse {
   preferences: LocationPreference | null;
   active_session: LocationSession | null;
   has_fresh_location: boolean;
+}
+
+export async function getCampusMapCounts(
+  signal?: AbortSignal,
+): Promise<CampusMapTile[]> {
+  const response = await request<{ tiles: CampusMapTile[] }>(
+    "/api/location/map-counts",
+    { signal },
+  );
+  return response.tiles;
 }
 
 export async function startLocationSession(
@@ -353,13 +375,13 @@ export async function stopLocationSession(sessionId: string): Promise<void> {
 }
 
 export async function updateLocationPreferences(
-  heatmapOptIn: boolean,
+  updates: LocationPreferenceUpdate,
 ): Promise<LocationPreference> {
   const response = await request<{ preferences: LocationPreference }>(
     "/api/location/preferences",
     {
       method: "PUT",
-      body: { heatmap_opt_in: heatmapOptIn },
+      body: updates,
     },
   );
   return response.preferences;
