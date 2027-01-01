@@ -138,6 +138,116 @@ class ProfileUpdate(StrictModel):
         return self
 
 
+class AdminLogin(StrictModel):
+    password: str
+
+    @field_validator("password", mode="before")
+    @classmethod
+    def _validate_password(cls, value):
+        if not isinstance(value, str):
+            raise ValueError("password must be a string.")
+        if not value.strip():
+            raise ValueError("password must not be empty.")
+        if len(value) > 200:
+            raise ValueError("password must be at most 200 characters.")
+        return value
+
+
+class AdminUsersQuery(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0)
+    q: Optional[str] = None
+
+    @field_validator("q", mode="before")
+    @classmethod
+    def _validate_q(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("q must be a string.")
+        value = value.strip()
+        if value == "":
+            return None
+        if len(value) > 100:
+            raise ValueError("q must be at most 100 characters.")
+        return value
+
+
+class AdminProfileUpdate(StrictModel):
+    display_name: Optional[str] = None
+    avatar_url: Optional[str] = None
+    bio: Optional[str] = None
+    is_verified: Optional[bool] = None
+    reputation: Optional[int] = None
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def _validate_display_name(cls, value):
+        if value is None:
+            raise ValueError("display_name cannot be null.")
+        if not isinstance(value, str):
+            raise ValueError("display_name must be a string.")
+        value = value.strip()
+        if not 1 <= len(value) <= 80:
+            raise ValueError("display_name must be 1-80 characters.")
+        return value
+
+    @field_validator("avatar_url", mode="before")
+    @classmethod
+    def _validate_avatar_url(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("avatar_url must be a string or null.")
+        value = value.strip()
+        if value == "":
+            return None
+        if len(value) > 500:
+            raise ValueError("avatar_url must be at most 500 characters.")
+        if any(ch.isspace() for ch in value):
+            raise ValueError("avatar_url must be a valid http(s) URL.")
+        parsed = urlparse(value)
+        if parsed.scheme.lower() != "https" or not parsed.netloc:
+            raise ValueError("avatar_url must be a valid https URL.")
+        return value
+
+    @field_validator("bio", mode="before")
+    @classmethod
+    def _validate_bio(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("bio must be a string or null.")
+        value = value.strip()
+        if len(value) > 300:
+            raise ValueError("bio must be at most 300 characters.")
+        return value or None
+
+    @field_validator("is_verified", mode="before")
+    @classmethod
+    def _validate_is_verified(cls, value):
+        if type(value) is not bool:
+            raise ValueError("is_verified must be a boolean.")
+        return value
+
+    @field_validator("reputation", mode="before")
+    @classmethod
+    def _validate_reputation(cls, value):
+        if type(value) is not int:
+            raise ValueError("reputation must be an integer between 0 and 1000000.")
+        if not 0 <= value <= 1000000:
+            raise ValueError("reputation must be between 0 and 1000000.")
+        return value
+
+    @model_validator(mode="after")
+    def _require_at_least_one_field(self):
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        return self
+
+
 class CommentCreate(StrictModel):
     body: str
 

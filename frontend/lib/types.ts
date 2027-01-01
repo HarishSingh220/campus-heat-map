@@ -5,6 +5,7 @@ export interface User {
   avatar_url: string | null;
   bio: string | null;
   is_verified: boolean;
+  reputation: number;
   created_at: string;
 }
 
@@ -121,4 +122,46 @@ export interface ApiErrorEnvelope {
     code: string;
     message: string;
   };
+}
+
+export interface AdminUser {
+  id: string;
+  email: string | null;
+  display_name: string;
+  avatar_url: string | null;
+  bio: string | null;
+  is_verified: boolean;
+  reputation: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminSessionResponse {
+  admin_session: {
+    token: string;
+    expires_at: string;
+  };
+}
+
+export interface AdminUsersResponse {
+  items: AdminUser[];
+  total: number;
+}
+
+export interface AdminUserResponse {
+  user: AdminUser;
+}
+
+export interface AdminUsersParams {
+  limit?: number;
+  offset?: number;
+  q?: string;
+}
+
+export interface UpdateAdminUserInput {
+  display_name?: string;
+  avatar_url?: string | null;
+  bio?: string | null;
+  is_verified?: boolean;
+  reputation?: number;
 }

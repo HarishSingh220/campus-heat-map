@@ -16,11 +16,12 @@ export const SKIP_LINK =
   "absolute top-2 left-2 z-[100] -translate-y-[200%] border-2 border-newsprint bg-ink px-4 py-[0.65rem] font-bold text-newsprint no-underline focus:translate-y-0";
 
 // Outer frame: full-bleed with no side or top/bottom margins.
-export const DESK_FRAME = "flex w-full flex-1";
+export const DESK_FRAME =
+  "mx-auto flex w-full max-w-[84rem] flex-1 items-stretch justify-center gap-3 px-2 sm:gap-5 sm:px-4";
 
-// Newsprint sheet: full-width flex column filling the viewport edge to edge.
+// Newsprint sheet: contained newspaper column, flanked by printed side rails.
 export const SHEET =
-  "flex min-h-dvh w-full min-w-0 flex-1 flex-col bg-newsprint text-ink";
+  "flex min-h-dvh w-full max-w-5xl min-w-0 flex-1 flex-col border-x border-ink/30 bg-newsprint text-ink";
 
 // Flex column between the sheet's header and footer.
 export const SHEET_CONTENT = "flex min-w-0 flex-1 flex-col";

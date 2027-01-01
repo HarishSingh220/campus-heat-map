@@ -1,0 +1,48 @@
+# Environment
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Agent / tooling files
+AGENTS.md
+.opencode/
+.vscode/
+
+# Dependencies and builds
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+out/
+dist/
+build/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+coverage/
+playwright-report/
+test-results/
+
+# Local test artifacts
+_test_tokens.json
+*.tokens.json

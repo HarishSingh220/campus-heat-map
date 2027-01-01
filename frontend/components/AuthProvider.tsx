@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { oauthIdentityIssue } from "@/lib/account";
 import { supabase } from "@/lib/supabase";
 
 interface AuthContextValue {
@@ -35,9 +36,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
 
+    const dropDisallowedSession = () => {
+      setSession(null);
+      setLoading(false);
+      // Defer signOut so we never await another auth call inside this callback.
+      window.setTimeout(() => {
+        void supabase.auth
+          .signOut({ scope: "local" })
+          .catch(() => undefined);
+      }, 0);
+    };
+
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, nextSession) => {
         if (!active) return;
+        if (nextSession?.user && oauthIdentityIssue(nextSession.user)) {
+          dropDisallowedSession();
+          return;
+        }
         setSession(nextSession);
         setLoading(false);
       },
@@ -47,6 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data }) => {
         if (!active) return;
+        if (data.session?.user && oauthIdentityIssue(data.session.user)) {
+          dropDisallowedSession();
+          return;
+        }
         setSession((current) => current ?? data.session);
         setLoading(false);
       })

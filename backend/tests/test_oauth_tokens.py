@@ -3,11 +3,14 @@
 import pytest
 
 from tests.fakes import (
+    TOKEN_EMAIL_PASSWORD,
     TOKEN_OAUTH_GITHUB,
     TOKEN_OAUTH_GITHUB_NO_EMAIL,
     TOKEN_OAUTH_GOOGLE,
+    TOKEN_OAUTH_GOOGLE_NON_NSUT,
     TOKEN_OAUTH_UNVERIFIED_GITHUB,
     TOKEN_OAUTH_UNVERIFIED_GOOGLE,
+    USER_A_ID,
     USER_OAUTH_GITHUB_ID,
     USER_OAUTH_GOOGLE_ID,
     USER_OAUTH_NO_EMAIL_ID,
@@ -22,6 +25,7 @@ USER_KEYS = {
     "avatar_url",
     "bio",
     "is_verified",
+    "reputation",
     "created_at",
 }
 
@@ -48,7 +52,7 @@ def _valid_topic_payload():
 @pytest.mark.parametrize(
     "token,user_id,email",
     [
-        (TOKEN_OAUTH_GOOGLE, USER_OAUTH_GOOGLE_ID, "grace@gmail.com"),
+        (TOKEN_OAUTH_GOOGLE, USER_OAUTH_GOOGLE_ID, "grace@nsut.ac.in"),
         (
             TOKEN_OAUTH_GITHUB,
             USER_OAUTH_GITHUB_ID,
@@ -135,3 +139,145 @@ def test_oauth_unverified_profile_cannot_patch_is_verified(
     assert response.status_code == 422
     assert response.get_json()["error"]["code"] == "validation_error"
     assert db.find_profile(USER_OAUTH_UNVERIFIED_ID)["is_verified"] is False
+
+
+def test_email_password_provider_is_rejected_on_me(client):
+    response = client.get("/api/me", headers=auth(TOKEN_EMAIL_PASSWORD))
+    assert response.status_code == 403
+    error = response.get_json()["error"]
+    assert error["code"] == "oauth_required"
+    assert error["message"] == "Only Google and GitHub sign-in is supported."
+
+
+def test_email_password_provider_is_rejected_on_forum(client, db):
+    before = len(db.topics)
+    response = client.get("/api/forum/topics", headers=auth(TOKEN_EMAIL_PASSWORD))
+    assert response.status_code == 403
+    assert response.get_json()["error"]["code"] == "oauth_required"
+    assert len(db.topics) == before
+
+
+def test_google_non_nsut_email_is_rejected_on_me(client):
+    response = client.get(
+        "/api/me", headers=auth(TOKEN_OAUTH_GOOGLE_NON_NSUT)
+    )
+    assert response.status_code == 403
+    error = response.get_json()["error"]
+    assert error["code"] == "google_domain_not_allowed"
+    assert error["message"] == (
+        "Google sign-in is limited to @nsut.ac.in accounts."
+    )
+
+
+def test_google_non_nsut_email_is_rejected_on_forum(client):
+    response = client.get(
+        "/api/forum/topics", headers=auth(TOKEN_OAUTH_GOOGLE_NON_NSUT)
+    )
+    assert response.status_code == 403
+    assert response.get_json()["error"]["code"] == "google_domain_not_allowed"
+
+
+def test_google_non_nsut_email_is_rejected_on_me_patch(client, db):
+    response = client.patch(
+        "/api/me",
+        headers=auth(TOKEN_OAUTH_GOOGLE_NON_NSUT),
+        json={"bio": "Should not save"},
+    )
+    assert response.status_code == 403
+    assert response.get_json()["error"]["code"] == "google_domain_not_allowed"
+    assert db.profile_patch_payloads == []
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        None,
+        "",
+        "plainaddress",
+        "@nsut.ac.in",
+        "two@@nsut.ac.in",
+        "user@sub.nsut.ac.in",
+        "user@nsut.ac.in.evil.com",
+        "user @nsut.ac.in",
+    ],
+)
+def test_google_provider_requires_valid_nsut_email(
+    app, client, monkeypatch, email
+):
+    base = {
+        "sub": USER_OAUTH_GOOGLE_ID,
+        "aud": "authenticated",
+        "iss": "https://test-project.supabase.co/auth/v1",
+        "exp": 4102444800,
+        "role": "authenticated",
+        "app_metadata": {"provider": "google", "providers": ["google"]},
+    }
+    if email is not None:
+        base["email"] = email
+
+    monkeypatch.setitem(app.config, "VERIFY_TOKEN", lambda token: base)
+    response = client.get("/api/me", headers={"Authorization": "Bearer x"})
+    assert response.status_code == 403
+    assert response.get_json()["error"]["code"] == "google_domain_not_allowed"
+
+
+def test_google_unverified_email_claim_is_rejected(app, client, monkeypatch):
+    claims = {
+        "sub": USER_OAUTH_GOOGLE_ID,
+        "email": "grace@nsut.ac.in",
+        "email_verified": False,
+        "aud": "authenticated",
+        "iss": "https://test-project.supabase.co/auth/v1",
+        "exp": 4102444800,
+        "role": "authenticated",
+        "app_metadata": {"provider": "google", "providers": ["google"]},
+    }
+    monkeypatch.setitem(app.config, "VERIFY_TOKEN", lambda token: claims)
+    response = client.get("/api/me", headers={"Authorization": "Bearer x"})
+    assert response.status_code == 403
+    assert response.get_json()["error"]["code"] == "google_domain_not_allowed"
+
+
+def test_provider_falls_back_to_providers_list(app, client, monkeypatch):
+    claims = {
+        "sub": USER_A_ID,
+        "email": "alice@campus.edu",
+        "aud": "authenticated",
+        "iss": "https://test-project.supabase.co/auth/v1",
+        "exp": 4102444800,
+        "role": "authenticated",
+        "app_metadata": {"providers": ["github"]},
+    }
+    monkeypatch.setitem(app.config, "VERIFY_TOKEN", lambda token: claims)
+    response = client.get("/api/me", headers={"Authorization": "Bearer x"})
+    assert response.status_code == 200
+    assert response.get_json()["user"]["id"] == USER_A_ID
+
+
+@pytest.mark.parametrize(
+    "app_metadata",
+    [
+        None,
+        {},
+        {"provider": ""},
+        {"provider": "   ", "providers": []},
+        {"provider": "email", "providers": ["email"]},
+    ],
+)
+def test_missing_or_other_provider_is_rejected(
+    app, client, monkeypatch, app_metadata
+):
+    claims = {
+        "sub": USER_A_ID,
+        "email": "alice@campus.edu",
+        "aud": "authenticated",
+        "iss": "https://test-project.supabase.co/auth/v1",
+        "exp": 4102444800,
+        "role": "authenticated",
+    }
+    if app_metadata is not None:
+        claims["app_metadata"] = app_metadata
+    monkeypatch.setitem(app.config, "VERIFY_TOKEN", lambda token: claims)
+    response = client.get("/api/me", headers={"Authorization": "Bearer x"})
+    assert response.status_code == 403
+    assert response.get_json()["error"]["code"] == "oauth_required"

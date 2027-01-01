@@ -13,6 +13,7 @@ def valid_claims(**overrides):
         "exp": 4102444800,
         "role": "authenticated",
         "is_anonymous": False,
+        "app_metadata": {"provider": "github", "providers": ["github"]},
     }
     claims.update(overrides)
     return claims

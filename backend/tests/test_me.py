@@ -22,6 +22,7 @@ USER_KEYS = {
     "avatar_url",
     "bio",
     "is_verified",
+    "reputation",
     "created_at",
 }
 
@@ -35,9 +36,10 @@ def test_get_me_success(client, db):
     assert user["email"] == "alice@campus.edu"
     assert user["display_name"] == "Alice"
     assert user["is_verified"] is True
+    assert user["reputation"] == 12
     assert user["created_at"] == "2026-01-01T09:00:00+00:00"
     assert db.profile_gets[-1]["select"] == (
-        "id,display_name,avatar_url,bio,is_verified,created_at"
+        "id,display_name,avatar_url,bio,is_verified,reputation,created_at"
     )
     assert db.profile_gets[-1]["select"] != "*"
 
@@ -170,6 +172,36 @@ def test_patch_me_cannot_change_is_verified(client, db):
     assert response.status_code == 422
     assert response.get_json()["error"]["code"] == "validation_error"
     assert db.find_profile(USER_UNVERIFIED_ID)["is_verified"] is False
+
+
+def test_patch_me_cannot_change_reputation(client, db):
+    response = client.patch(
+        "/api/me",
+        headers=auth(TOKEN_A),
+        json={"reputation": 1000000},
+    )
+    assert response.status_code == 422
+    assert response.get_json()["error"]["code"] == "validation_error"
+    assert db.find_profile(USER_A_ID)["reputation"] == 12
+
+
+def test_get_me_reputation_defaults_to_zero(client):
+    response = client.get("/api/me", headers=auth(TOKEN_UNVERIFIED))
+    assert response.status_code == 200
+    user = response.get_json()["user"]
+    assert set(user.keys()) == USER_KEYS
+    assert user["reputation"] == 0
+
+
+def test_patch_me_returns_reputation_and_preserves_it(client, db):
+    response = client.patch(
+        "/api/me", headers=auth(TOKEN_A), json={"bio": "Updated bio"}
+    )
+    assert response.status_code == 200
+    user = response.get_json()["user"]
+    assert set(user.keys()) == USER_KEYS
+    assert user["reputation"] == 12
+    assert db.find_profile(USER_A_ID)["reputation"] == 12
 
 
 def test_my_reactions_dedupes_and_orders_by_latest_reaction(client, db):
