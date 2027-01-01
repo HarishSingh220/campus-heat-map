@@ -15,10 +15,11 @@ function formatTime(value: string | null): string {
 export default function LocationDebugPage() {
   const { user, loading } = useAuth();
   const tracking = useLocationTracking();
+  const { session: activeSession, stop } = tracking;
 
   useEffect(() => {
-    if (!user && tracking.session) void tracking.stop();
-  }, [user, tracking.session, tracking.stop]);
+    if (!user && activeSession) void stop();
+  }, [user, activeSession, stop]);
 
   if (loading) {
     return <main className={PAGE_PAD}><p className="text-sm text-faded">Checking your CampusOS session…</p></main>;
