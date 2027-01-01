@@ -58,7 +58,7 @@ jobs:
     env:
       # The experimental stack mode assigns free ports instead of using
       # the fixed 5432x ports in the committed developer config.
-      SUPABASE_EXPERIMENTAL_STACK: "1"
+      SUPABASE_EXPERIMENTAL_STACK_ENABLED: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -91,7 +91,7 @@ jobs:
           --workdir /tmp/campus-heat-map-ci
           start
           --runtime native
-          --exclude rest,auth,realtime,storage,functions,studio,mail,analytics,pooler
+          --exclude rest,realtime,storage,functions,studio,mail,analytics,pooler
       - name: Replay every migration from a clean database
         run: >-
           npx --yes supabase@3.8.0
