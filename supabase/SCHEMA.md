@@ -1,4 +1,4 @@
-# Supabase schema: profiles, campus forum and admin
+# Supabase schema: profiles, forum, admin and location sharing
 
 This directory holds the database migrations for the campus-heat-map project:
 
@@ -9,16 +9,18 @@ This directory holds the database migrations for the campus-heat-map project:
 | `migrations/20261228000003_privacy_hardening.sql` | Replaces `handle_new_user()` with a neutral display-name fallback (no email local-part), replaces the broad `forum_reactions` SELECT policy with own-rows-only, adds `forum_reaction_summaries(uuid[])` RPC |
 | `migrations/20261228000004_oauth_profile_metadata.sql` | Replaces `handle_new_user()` again to ingest OAuth metadata: display name from `display_name` → `full_name` → `name` → `user_name` → `preferred_username` → `'New reader'`, and `avatar_url` from `avatar_url` / `picture` (https, ≤ 500 chars only) |
 | `migrations/20261229000001_location_sharing.sql` | Adds consent-based P2P location requests and approved lat/lng shares |
+| `migrations/20261230000001_location_tracking.sql` | Adds temporary location sessions, owner-only latest positions, heatmap preference, and expiry/integrity safeguards |
 | `migrations/20261230000005_reputation.sql` | Adds `public.profiles.reputation` (`integer not null default 0`, named check `profiles_reputation_range` 0..1000000), server-managed only (not in the `authenticated` UPDATE column grant) |
 | `migrations/20261230000006_admin.sql` | `public.admin_audit_log` (RLS enabled, no policies, no client grants), `admin_list_users(p_search, p_limit, p_offset)` and `admin_update_profile(p_admin_id, p_user_id, p_patch)` SECURITY DEFINER RPCs (`service_role` only) |
 | `migrations/20261230000007_auth_provider_restrictions.sql` | Replaces `handle_new_user()` again to restrict new signups to Google (`@nsut.ac.in` only) and GitHub (null email allowed), while preserving the `0004` display-name/avatar metadata logic |
 | `migrations/20261230000008_auth_data_layer.sql` | Defence in depth: `auth_identity_allowed()` helper + RESTRICTIVE RLS policies on `profiles`, `forum_topics`, `forum_comments`, `forum_reactions`, and an `auth.users` BEFORE INSERT/UPDATE trigger that re-checks provider and `@nsut.ac.in` on email/`raw_app_meta_data` changes |
+| `migrations/20270101145041_location_global_map_aggregation.sql` | Adds separate default-off campus-map consent and an aggregate-only RPC for fresh positions in coarse 36 m blocks |
 
 `config.toml` is managed separately by the project lead (`supabase init` / `supabase link`).
 
 ## How to apply
 
-Apply migrations **in filename order**. `0002_forum.sql` depends on the `profiles` table and the `touch_updated_at()` function created in `0001_profiles.sql`; `0003_privacy_hardening.sql` depends on both earlier migrations (`profiles`, `forum_reactions`, `auth.uid()`); `0004_oauth_profile_metadata.sql` depends on `0001` and replaces the `handle_new_user()` body from `0003`; `0005_reputation.sql` depends on `profiles`; `0006_admin.sql` depends on `profiles` and the `reputation` column added by `0005`; `0007_auth_provider_restrictions.sql` depends on `0001`, `0003` and `0004` and replaces the `handle_new_user()` body from `0004`; `0008_auth_data_layer.sql` depends on `0001`–`0007` (policies on all forum tables and an `auth.users` trigger).
+Apply migrations **in filename order**. `0002_forum.sql` depends on the `profiles` table and the `touch_updated_at()` function created in `0001_profiles.sql`; `0003_privacy_hardening.sql` depends on both earlier migrations (`profiles`, `forum_reactions`, `auth.uid()`); `0004_oauth_profile_metadata.sql` depends on `0001` and replaces the `handle_new_user()` body from `0003`; `20261229000001_location_sharing.sql` adds the consent-based location request tables; `20261230000001_location_tracking.sql` adds temporary location sessions and latest positions; `0005_reputation.sql` depends on `profiles`; `0006_admin.sql` depends on `profiles` and the `reputation` column added by `0005`; `0007_auth_provider_restrictions.sql` depends on `0001`, `0003` and `0004` and replaces the `handle_new_user()` body from `0004`; `0008_auth_data_layer.sql` depends on `0001`–`0007`; `20270101145041_location_global_map_aggregation.sql` depends on the location-tracking tables and adds the separate campus-map preference and aggregate RPC.
 
 The migrations must run as a role that owns the created objects and can create a trigger on `auth.users` — the Supabase `postgres` role, which is what the dashboard SQL editor and `supabase db push` use by default. `handle_new_user()` is `SECURITY DEFINER`, so its owner must have `INSERT` on `public.profiles` (owning the table is enough).
 
@@ -30,10 +32,12 @@ The migrations must run as a role that owns the created objects and can create a
 4. Paste the full contents of `migrations/20261228000003_privacy_hardening.sql` and run it. (This file ends with `notify pgrst, 'reload schema';` so PostgREST picks up the new policy and RPC.)
 5. Paste the full contents of `migrations/20261228000004_oauth_profile_metadata.sql` and run it. (Function-only replacement for the signup trigger; no API schema change and no `notify pgrst` needed.)
 6. Paste the full contents of `migrations/20261229000001_location_sharing.sql` and run it. (This creates consent-based location request/share tables and an atomic approval RPC.)
-7. Paste the full contents of `migrations/20261230000005_reputation.sql` and run it. (Adds `profiles.reputation` and its check constraint; ends with `notify pgrst, 'reload schema';` so PostgREST picks up the new column.)
-8. Paste the full contents of `migrations/20261230000006_admin.sql` and run it. (Creates `admin_audit_log` and the two admin RPCs; ends with `notify pgrst, 'reload schema';` so PostgREST picks up the new table and functions.)
-9. Paste the full contents of `migrations/20261230000007_auth_provider_restrictions.sql` and run it. (Function-only replacement for the signup trigger; no API schema change and no `notify pgrst` needed.)
-10. Paste the full contents of `migrations/20261230000008_auth_data_layer.sql` and run it. (Adds `auth_identity_allowed()`, restrictive RLS policies and the `auth.users` identity trigger; ends with `notify pgrst, 'reload schema';`.)
+7. Paste the full contents of `migrations/20261230000001_location_tracking.sql` and run it. (Creates temporary location sessions, latest positions and their integrity/expiry safeguards.)
+8. Paste the full contents of `migrations/20261230000005_reputation.sql` and run it. (Adds `profiles.reputation` and its check constraint; ends with `notify pgrst, 'reload schema';` so PostgREST picks up the new column.)
+9. Paste the full contents of `migrations/20261230000006_admin.sql` and run it. (Creates `admin_audit_log` and the two admin RPCs; ends with `notify pgrst, 'reload schema';` so PostgREST picks up the new table and functions.)
+10. Paste the full contents of `migrations/20261230000007_auth_provider_restrictions.sql` and run it. (Function-only replacement for the signup trigger; no API schema change and no `notify pgrst` needed.)
+11. Paste the full contents of `migrations/20261230000008_auth_data_layer.sql` and run it. (Adds `auth_identity_allowed()`, restrictive RLS policies and the `auth.users` identity trigger; ends with `notify pgrst, 'reload schema';`.)
+12. Paste the full contents of `migrations/20270101145041_location_global_map_aggregation.sql` and run it. (Adds default-off campus-map consent and the aggregate-only RPC.)
 
 Also in the hosted Supabase dashboard: disable the Email provider (Authentication → Providers → Email) and remove/ban any existing email/password or non-`@nsut.ac.in` Google accounts. Migration `0007`/`0008` only gate new signups and changes; the API and RLS reject those legacy sessions, but disabling the provider prevents them from obtaining tokens at all.
 

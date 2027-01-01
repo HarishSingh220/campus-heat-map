@@ -186,7 +186,8 @@ All endpoints except `GET /api/health` require
 | POST | `/api/location/sessions` | start a time-limited location session |
 | PUT | `/api/location/heartbeat` | upload the latest browser position |
 | DELETE | `/api/location/sessions/<id>` | stop a location session and clear its current position |
-| PUT | `/api/location/preferences` | update anonymous heatmap participation preference |
+| GET | `/api/location/map-counts` | read coarse anonymous campus map counts |
+| PUT | `/api/location/preferences` | independently update heatmap and campus-map visibility |
 | POST | `/api/admin/session` | allowlisted account + desk password → short-lived admin token |
 | GET | `/api/admin/users` | admin token required via `X-Admin-Token`; search/paginate readers |
 | PATCH | `/api/admin/users/<id>` | admin token required; edit profile fields, verified flag, reputation |
@@ -195,7 +196,7 @@ Allowed reactions: 👍 ❤️ 😂 🎉 🔥 👀 😮 😢.
 
 ## Core 1 location tracking
 
-Location tracking is opt-in and time-limited. The browser uses Geolocation API watch/refresh calls and sends authenticated heartbeats to Flask. The API stores one latest position per owner in PostGIS; it does not keep a permanent trail. Precise location is currently owner-only. The migration is in `supabase/migrations/20261230000001_location_tracking.sql`.
+Location tracking is opt-in and time-limited. The browser uses Geolocation API watch/refresh calls and sends authenticated heartbeats to Flask. The API stores one latest position per owner in PostGIS; it does not keep a permanent trail. Precise location is owner-only. A separate, default-off campus-map preference enables fresh locations to contribute anonymous counts in coarse 36 m blocks; names and exact positions are not returned. The tracking and aggregation migrations are in `supabase/migrations/`.
 
 See `docs/LOCATION_TRACKING.md` and `docs/LOCATION_TRACKING_TEST_PLAN.md` for API and browser test instructions.
 
