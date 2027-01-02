@@ -14,7 +14,7 @@ export const ALL_BUILDINGS = [...EXACT_BUILDINGS, ...EXTRA_BUILDINGS];
 // Explicit proper names for every single building in ALL_BUILDINGS (aligned with 2027 Google Maps + OSM + NSUT The Map)
 export const BLOCK_NAME_OVERRIDES = {
   // Iconic Named Academic & Admin Blocks
-  w352511730: { name: 'Admin Block (SBI & Union Bank, Auditorium & Clock Tower)', short: 'Admin · SBI Bank', major: true },
+  w352511730: { name: 'Admin Block (SBI & Union Bank, Auditorium & Open Entrance)', short: 'Admin · SBI Bank', major: true },
   r5260165:   { name: 'Central Library, SAC & Gym', short: 'Library · SAC/Gym', major: true },
   r12821731:  { name: 'Block-4 (ECE & BT)', short: 'Block-4', major: true },
   r12821732:  { name: 'Block-5 (COE & IT)', short: 'Block-5', major: true },

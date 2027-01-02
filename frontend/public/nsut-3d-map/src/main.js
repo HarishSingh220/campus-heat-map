@@ -93,6 +93,23 @@ function pointInPoly(x, z, poly) {
   return inside;
 }
 
+// Sutherland-Hodgman half-plane clip in XZ: keeps points where a*x + b*z + c >= 0
+function clipPolyHalfPlane(poly, a, b, c) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p1 = poly[i];
+    const p2 = poly[(i + 1) % poly.length];
+    const d1 = a * p1[0] + b * p1[1] + c;
+    const d2 = a * p2[0] + b * p2[1] + c;
+    if (d1 >= 0) out.push(p1);
+    if ((d1 >= 0) !== (d2 >= 0)) {
+      const t = d1 / (d1 - d2);
+      out.push([p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t]);
+    }
+  }
+  return out;
+}
+
 // Compute oriented bounding rectangle (center, width, depth, angle) of a 4+ vertex polygon
 function orientedRect(pts) {
   let cx = 0, cz = 0;
@@ -138,7 +155,7 @@ const LANDMARK_PINS = [
   { id: 'gate1', label: 'Main Gate (Gate 1)', x: -288, z: 257, y: 12, icon: 'gate', cls: 'pin-dark' },
   { id: 'gate2', label: 'North Gate (Gate 2)', x: -447, z: -263, y: 10, icon: 'gate', cls: 'pin-dark' },
   { id: 'netaji', label: 'Netaji Subhas Chandra Bose Statue', x: -310, z: 165, y: 14, icon: 'statue', cls: 'pin-gold' },
-  { id: 'admin', label: 'Admin Block (SBI & Union Bank, Clock Tower)', x: -109, z: 106, y: 34, icon: 'admin', cls: 'pin-blue' },
+  { id: 'admin', label: 'Admin Block (SBI & Union Bank & Open Entrance)', x: -116, z: 109, y: 22, icon: 'admin', cls: 'pin-blue' },
   { id: 'flag', label: 'Flag Roundabout (Nescii Lawns 1 & 2)', x: -175, z: 126, y: 24, icon: 'flag', cls: 'pin-gold' },
   { id: 'shaheed-vatika', label: 'Shaheed Vatika Formal Garden', x: -236, z: 224, y: 9, icon: 'sport', cls: 'pin-green' },
   { id: 'cpcb', label: 'CPCB Air Quality Monitoring Station', x: -295.3, z: 50.8, y: 11, icon: 'admin', cls: 'pin-teal' },
@@ -952,7 +969,6 @@ function initMap() {
 
     const wallTex = isStand || height < 6.5 ? null
       : b.id === 'w352511730' ? facadeTexAdmin
-      : b.cat === 'library' ? facadeTexLibrary
       : b.cat === 'hostel' ? facadeTexHostel
       : b.cat === 'faculty' ? facadeTexFaculty
       : facadeTexAcademic;
@@ -971,9 +987,6 @@ function initMap() {
     } else if (b.id === 'w952398107' || b.id === 'w1159647801' || b.id === 'w1177634920') {
       // Medical Centre, CPCB Air Quality Station & Daedalus Racing Garage: crisp bright white roof
       roofMat = new THREE.MeshStandardMaterial({ color: '#eef4fa', roughness: 0.78 });
-    } else if (b.cat === 'library') {
-      // Central Library: pale warm-cream roof slab
-      roofMat = new THREE.MeshStandardMaterial({ color: '#d6e6f2', roughness: 0.82 });
     } else if (height >= 12) {
       roofMat = new THREE.MeshStandardMaterial({ map: concreteRoofTex, color: pal.roof, roughness: 0.86, metalness: 0.04 });
     } else {
@@ -1026,162 +1039,182 @@ function initMap() {
     }
   }
 
-  // ---- BESPOKE HERO ARCHITECTURAL DETAILS (Admin Block, Library, APJ, SAC, Workshop, Medical, Guest House, Nescafé) ----
+  // ---- BESPOKE HERO ARCHITECTURAL DETAILS (Exact-Footprint Admin Block, Central Library, APJ, SAC, Workshop, Medical, Guest House, Nescafé) ----
 
-  // 1. ADMINISTRATIVE BLOCK (w352511730 at -109, 106.1) — BIG OPEN ENTRANCE SPACE + Flanking Wings + Clock Tower!
-  // Real NSUT Admin Block is NOT a solid filled box: it has a wide open sunlit ceremonial entrance court/atrium
-  // facing the Flag Roundabout, framed by north & south curved wings, an open double-height colonnade bridge,
-  // stepped granite entrance plaza, Auditorium vault on the north wing, and the Clock Tower rising behind the court!
-  const adminGroup = new THREE.Group();
-  adminGroup.position.set(-109, 0, 106.1);
-  adminGroup.rotation.y = 0.28; // matches real OSM orientation facing Flag Roundabout
-
+  // 1. ADMINISTRATIVE BLOCK (w352511730) — EXACT 49-pt OSM footprint (curved west facade + twin rear cylindrical drums)
+  //    with the iconic REAL wide open see-through ground/first-floor breezeway, grand entrance steps, white cylindrical
+  //    portico columns, Science & Engineering relief mural above the portal, sky-cutout parapet frames, rear cantilevered
+  //    balcony, and 3 rooftop translucent vaulted skylights (NO fake clock tower!).
   const creamMat = new THREE.MeshStandardMaterial({ color: '#eef3f8', roughness: 0.76 });
   const plazaStoneMat = new THREE.MeshStandardMaterial({ color: '#d8e1ea', roughness: 0.85 });
   const adminWallMat = new THREE.MeshStandardMaterial({ map: facadeTexAdmin, roughness: 0.80, metalness: 0.08 });
-  const adminRoofMat = new THREE.MeshStandardMaterial({ map: concreteRoofTex, color: '#7bb7ef', roughness: 0.84 });
-  const adminAccentMat = new THREE.MeshStandardMaterial({ color: '#5b9ee0', roughness: 0.78 });
+  const adminRoofMat = new THREE.MeshStandardMaterial({ map: concreteRoofTex, color: '#76b6f2', roughness: 0.84 });
   const adminDarkMat = new THREE.MeshStandardMaterial({ color: '#275587', roughness: 0.75 });
-  const goldTrimMat = new THREE.MeshStandardMaterial({ color: '#f7df76', metalness: 0.45, roughness: 0.35 });
   const glassAtriumMat = new THREE.MeshStandardMaterial({ color: '#1b537a', roughness: 0.22, metalness: 0.45 });
+  const skylightMat = new THREE.MeshStandardMaterial({ color: '#cbe6fa', roughness: 0.42, metalness: 0.18 });
 
-  // Open Ceremonial Granite Forecourt & Wide Stepped Entrance Plaza (big open space in front & center!)
-  const openForecourt = new THREE.Mesh(new THREE.BoxGeometry(30, 0.55, 36), plazaStoneMat);
-  openForecourt.position.set(-10, 0.30, 0);
-  openForecourt.receiveShadow = true;
-  adminGroup.add(openForecourt);
-  for (let st = 0; st < 3; st++) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(6.2 - st * 1.2, 0.48, 22 - st * 1.4), creamMat);
-    step.position.set(-22.5 + st * 0.9, 0.35 + st * 0.48, 0);
-    step.receiveShadow = true;
-    adminGroup.add(step);
-  }
-  // Inlaid circular entrance medallion on the open courtyard floor
-  const medallion = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.6, 28), new THREE.MeshBasicMaterial({ color: '#5b9ee0' }));
-  medallion.rotation.x = -Math.PI / 2;
-  medallion.position.set(-11, 0.62, 0);
-  adminGroup.add(medallion);
+  const adminOsm = ENRICHED_BUILDINGS.find((b) => b.id === 'w352511730');
+  if (adminOsm && adminOsm.outer && adminOsm.outer.length >= 3) {
+    const adminMeta = { id: 'w352511730', name: adminOsm.info.name, short: adminOsm.info.short, cx: adminOsm.cx, cz: adminOsm.cz };
+    const portalH = 7.6; // tall double-height open see-through entrance breezeway
+    const totalH = 15.8; // real 3-4 storey height matching Block-4/5/6
 
-  // Helper to add clickable Admin wing with crisp navy ink edges + coping rim
-  function addAdminWing(w, h, d, x, y, z) {
-    const g = new THREE.BoxGeometry(w, h, d);
-    const m = new THREE.Mesh(g, [adminWallMat, adminWallMat, adminRoofMat, adminRoofMat, adminWallMat, adminWallMat]);
-    m.position.set(x, y, z);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    m.userData = { id: 'w352511730', name: 'Admin Block (Open Entrance & Clock Tower)', short: 'Admin', cx: -109, cz: 106.1 };
-    adminGroup.add(m);
-    pickMeshes.push(m);
-    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), edgeMat);
-    e.position.copy(m.position);
-    adminGroup.add(e);
-    return m;
-  }
+    // Breezeway centerline from Flag Roundabout side (-133.2, 113.8) straight through to Central Fountain side (-101.2, 105.2)
+    // Unit normal pointing South-ish perpendicular to breezeway axis: (nx, nz) = (0.260, 0.966)
+    const pCx = -117.2, pCz = 109.5;
+    const nx = 0.260, nz = 0.966;
+    const halfGap = 8.4; // ~16.8m wide grand open see-through entrance passage!
+    const cMid = -(nx * pCx + nz * pCz);
 
-  // Rear Main Admin Spine (east side, behind the big open entrance court)
-  addAdminWing(13.5, 17.5, 50, 9.5, 8.75, 0);
-  // North Wing (Auditorium & Registrar wing, framing north side of open entrance)
-  addAdminWing(24, 16.5, 13.5, -6, 8.25, -18.5);
-  // South Wing (Deans & Accounts wing, framing south side of open entrance)
-  addAdminWing(24, 16.5, 13.5, -6, 8.25, 18.5);
-
-  // Recessed Double-Height Glass Atrium Wall at back of open entrance space
-  const glassBack = new THREE.Mesh(new THREE.BoxGeometry(1.2, 13.5, 22), glassAtriumMat);
-  glassBack.position.set(2.5, 7.2, 0);
-  adminGroup.add(glassBack);
-
-  // Open Airy Entrance Canopy Bridge & 6 Tall Colonnade Columns spanning the big open entrance (see right through!)
-  const porticoCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.2, 1.4, 25.5), creamMat);
-  porticoCanopy.position.set(-16.5, 11.4, 0);
-  porticoCanopy.castShadow = true;
-  adminGroup.add(porticoCanopy);
-  const porticoBand = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.55, 25.9), goldTrimMat);
-  porticoBand.position.set(-16.5, 12.25, 0);
-  adminGroup.add(porticoBand);
-  const porticoEdge = new THREE.LineSegments(new THREE.EdgesGeometry(porticoCanopy.geometry, 20), edgeMat);
-  porticoEdge.position.copy(porticoCanopy.position);
-  adminGroup.add(porticoEdge);
-
-  for (let ci = -2.5; ci <= 2.5; ci += 1) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.64, 10.6, 10), creamMat);
-    col.position.set(-19.5, 5.7, ci * 4.2);
-    col.castShadow = true;
-    adminGroup.add(col);
-  }
-  // Curved arched roof canopy spanning high over the central open entrance space
-  const entryArch = new THREE.Mesh(
-    new THREE.CylinderGeometry(11.5, 11.5, 11, 18, 1, false, 0, Math.PI),
-    new THREE.MeshStandardMaterial({ color: '#8ac2f4', roughness: 0.7, metalness: 0.12 })
-  );
-  entryArch.rotation.z = Math.PI / 2;
-  entryArch.scale.set(0.32, 1, 1);
-  entryArch.position.set(-7.5, 15.2, 0);
-  entryArch.castShadow = true;
-  adminGroup.add(entryArch);
-
-  // Arched Auditorium Roof Vault on North Wing of Admin Block
-  const audiVault = new THREE.Mesh(
-    new THREE.CylinderGeometry(6.8, 6.8, 18, 16, 1, false, 0, Math.PI),
-    new THREE.MeshStandardMaterial({ color: '#6baae6', roughness: 0.72, metalness: 0.12 })
-  );
-  audiVault.rotation.z = Math.PI / 2;
-  audiVault.scale.set(0.42, 1, 1);
-  audiVault.position.set(-6, 16.5, -18.5);
-  audiVault.castShadow = true;
-  adminGroup.add(audiVault);
-
-  // Iconic Admin Block Clock Tower — rising cleanly behind the open entrance court!
-  const clockTex = (() => {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
-    ctx.lineWidth = 6; ctx.strokeStyle = '#1c3b63'; ctx.stroke();
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      ctx.beginPath(); ctx.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44); ctx.lineTo(64 + Math.cos(a) * 53, 64 + Math.sin(a) * 53); ctx.lineWidth = 3.5; ctx.stroke();
+    // Lower North Wing & Lower South Wing clipped cleanly from the EXACT 49-pt OSM polygon (preserving curved west wall & rear drums!)
+    const lowerNorthPoly = clipPolyHalfPlane(adminOsm.outer, -nx, -nz, -cMid - halfGap);
+    const lowerSouthPoly = clipPolyHalfPlane(adminOsm.outer, nx, nz, cMid - halfGap);
+    for (const wingPoly of [lowerNorthPoly, lowerSouthPoly]) {
+      if (wingPoly.length < 3) continue;
+      const wGeo = new THREE.ExtrudeGeometry(makeShape(wingPoly), { depth: portalH, bevelEnabled: false });
+      wGeo.rotateX(-Math.PI / 2);
+      const wMesh = new THREE.Mesh(wGeo, [adminRoofMat, adminWallMat]);
+      wMesh.castShadow = true;
+      wMesh.receiveShadow = true;
+      wMesh.userData = adminMeta;
+      scene.add(wMesh);
+      pickMeshes.push(wMesh);
+      const wEdge = new THREE.LineSegments(new THREE.EdgesGeometry(wGeo, 24), edgeMat);
+      wEdge.position.y = 0.02;
+      scene.add(wEdge);
     }
-    ctx.strokeStyle = '#162436'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(64, 28); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(92, 56); ctx.stroke();
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
 
-  const towerBase = new THREE.Mesh(new THREE.BoxGeometry(11.6, 4.5, 11.6), adminDarkMat);
-  towerBase.position.set(9.5, 19.8, 0); towerBase.castShadow = true; adminGroup.add(towerBase);
-  const towerGeo = new THREE.BoxGeometry(9.8, 13.5, 9.8);
-  const tower = new THREE.Mesh(towerGeo, adminAccentMat);
-  tower.position.set(9.5, 28.6, 0); tower.castShadow = true; adminGroup.add(tower);
-  const towerEdges = new THREE.LineSegments(new THREE.EdgesGeometry(towerGeo, 20), edgeMat);
-  towerEdges.position.copy(tower.position); adminGroup.add(towerEdges);
+    // Upper Bridge & Main Floor Volume (y = portalH .. totalH) using the FULL exact 49-pt OSM polygon!
+    const upperGeo = new THREE.ExtrudeGeometry(makeShape(adminOsm.outer), { depth: totalH - portalH, bevelEnabled: false });
+    upperGeo.rotateX(-Math.PI / 2);
+    const upperMesh = new THREE.Mesh(upperGeo, [adminRoofMat, adminWallMat]);
+    upperMesh.position.y = portalH;
+    upperMesh.castShadow = true;
+    upperMesh.receiveShadow = true;
+    upperMesh.userData = adminMeta;
+    scene.add(upperMesh);
+    pickMeshes.push(upperMesh);
+    const upperEdge = new THREE.LineSegments(new THREE.EdgesGeometry(upperGeo, 24), edgeMat);
+    upperEdge.position.y = portalH + 0.02;
+    scene.add(upperEdge);
 
-  for (const sx of [-4.9, 4.9]) for (const sz of [-4.9, 4.9]) {
-    const pil = new THREE.Mesh(new THREE.BoxGeometry(0.85, 13.8, 0.85), creamMat);
-    pil.position.set(9.5 + sx, 28.6, sz); adminGroup.add(pil);
+    // Crisp white rooftop parapet coping rim matching Block-4/5/6 exactly
+    const adminParapet = adminOsm.outer.map(([x, z]) => new THREE.Vector3(x, totalH + 0.55, z));
+    adminParapet.push(adminParapet[0].clone());
+    scene.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(adminParapet),
+      new THREE.LineBasicMaterial({ color: '#d9ebfc', transparent: true, opacity: 0.90 })
+    ));
+
+    // Local architectural accent group aligned with Admin Block's exact breezeway axis (-15° / rotY = +0.262)
+    const adminAcc = new THREE.Group();
+    adminAcc.position.set(pCx, 0, pCz);
+    adminAcc.rotation.y = 0.262;
+
+    // 1) Wide granite open-air breezeway floor + stepped ceremonial entrance stairs facing Flag Roundabout
+    const floorPad = new THREE.Mesh(new THREE.BoxGeometry(36, 0.45, 18.2), plazaStoneMat);
+    floorPad.position.set(-1, 0.28, 0);
+    floorPad.receiveShadow = true;
+    adminAcc.add(floorPad);
+    for (let st = 0; st < 4; st++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22 + st * 0.16, 17.6 - st * 0.4), creamMat);
+      step.position.set(-19.5 + st * 1.15, 0.18 + st * 0.12, 0);
+      step.receiveShadow = true;
+      adminAcc.add(step);
+    }
+
+    // 2) 8 Tall White Cylindrical Portico Columns lining both sides of the open see-through breezeway (ref_admin_front.jpg!)
+    for (const sz of [-7.4, 7.4]) {
+      for (const sx of [-15.2, -9.2, -2.5, 4.5, 11.2]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, portalH, 10), creamMat);
+        col.position.set(sx, portalH * 0.5, sz);
+        col.castShadow = true;
+        adminAcc.add(col);
+      }
+    }
+
+    // 3) Mid-height recessed sky-bridge walkway inside the breezeway (visible straight through ref_admin_front.jpg!)
+    const innerBridge = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.35, 17.2), creamMat);
+    innerBridge.position.set(2.5, 4.6, 0);
+    adminAcc.add(innerBridge);
+
+    // 4) Iconic Front Science & Engineering Relief Mural Panel above the open entrance portal (ref_admin_front.jpg!)
+    const muralTex = makeTex(256, 128, (ctx, w, h) => {
+      // Sky-blue ceramic mural backdrop with stylized Ashoka Chakra, golden rocket, satellite & atom emblem
+      const grd = ctx.createLinearGradient(0, 0, w, h);
+      grd.addColorStop(0, '#bae6fd');
+      grd.addColorStop(1, '#7dd3fc');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#c88c66';
+      ctx.fillRect(8, 36, w - 16, h - 46);
+      // Central golden wheel / Ashoka Chakra motif
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(w * 0.46, h * 0.52, 34, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.46, h * 0.52);
+        ctx.lineTo(w * 0.46 + Math.cos(a) * 32, h * 0.52 + Math.sin(a) * 32);
+        ctx.lineWidth = 2.5; ctx.stroke();
+      }
+      // Golden rocket diagonally right-up + white dish & atom
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.ellipse(w * 0.65, h * 0.36, 28, 9, -0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath(); ctx.arc(w * 0.68, h * 0.72, 18, 0, Math.PI); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(w * 0.84, h * 0.54, 14, 6, 0.6, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(w * 0.84, h * 0.54, 14, 6, -0.6, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#1c3b63'; ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, w - 4, h - 4);
+    });
+    const muralPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 6.2, 14.5),
+      new THREE.MeshStandardMaterial({ map: muralTex, roughness: 0.62 })
+    );
+    muralPanel.position.set(-16.9, 11.9, 0);
+    adminAcc.add(muralPanel);
+
+    // Subtle open parapet cutout accents flanking the front mural (ref_admin_front.jpg!)
+    for (const sz of [-13.5, 13.5]) {
+      const recess = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.2, 8.2), adminDarkMat);
+      recess.position.set(-16.6, 13.4, sz);
+      adminAcc.add(recess);
+    }
+
+    // 5) Rear cantilevered balcony facing Central Fountain between the two rounded drums (ref_admin_full.jpg!)
+    const rearBalc = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.1, 14.2), creamMat);
+    rearBalc.position.set(16.6, 8.2, 0);
+    rearBalc.castShadow = true;
+    const rearWin = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.2, 12.6), glassAtriumMat);
+    rearWin.position.set(15.7, 10.6, 0);
+    const rearVisor = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.75, 14.2), adminDarkMat);
+    rearVisor.position.set(16.5, 13.6, 0);
+    adminAcc.add(rearBalc, rearWin, rearVisor);
+
+    // 6) 3 Real Rooftop Translucent Vaulted Skylight Sheds (exact match to 19z satellite crop_admin_19z.png!)
+    [
+      { x: -1.5, z: -7.5, w: 18, d: 5.2 },
+      { x: 0.5, z: 1.8, w: 20, d: 6.0 },
+      { x: 2.0, z: 13.5, w: 16, d: 5.0 }
+    ].forEach((sk) => {
+      const vault = new THREE.Mesh(new THREE.CylinderGeometry(sk.d * 0.5, sk.d * 0.5, sk.w, 12, 1, false, 0, Math.PI), skylightMat);
+      vault.rotation.z = Math.PI / 2;
+      vault.scale.set(0.45, 1, 1);
+      vault.position.set(sk.x, totalH + 0.15, sk.z);
+      vault.castShadow = true;
+      adminAcc.add(vault);
+    });
+    // Rooftop stepped mechanical/stair penthouses (subtle low flat blocks, zero tall spire!)
+    const northPent = new THREE.Mesh(new THREE.BoxGeometry(10.5, 2.2, 7.5), adminDarkMat);
+    northPent.position.set(-2.0, totalH + 1.1, -16.5);
+    northPent.castShadow = true;
+    adminAcc.add(northPent);
+
+    scene.add(adminAcc);
   }
-  const tBandLow = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.85, 11.2), creamMat);
-  tBandLow.position.set(9.5, 22.4, 0); adminGroup.add(tBandLow);
-  const tBandHigh = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.95, 11.2), creamMat);
-  tBandHigh.position.set(9.5, 35.4, 0); adminGroup.add(tBandHigh);
-  const tBandGold = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.42, 11.5), goldTrimMat);
-  tBandGold.position.set(9.5, 36.05, 0); adminGroup.add(tBandGold);
-
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(7.9, 6.2, 4), adminDarkMat);
-  cap.position.set(9.5, 39.4, 0); cap.rotation.y = Math.PI / 4; cap.castShadow = true; adminGroup.add(cap);
-  const capEdge = new THREE.LineSegments(new THREE.EdgesGeometry(cap.geometry, 20), edgeMat);
-  capEdge.position.copy(cap.position); capEdge.rotation.y = cap.rotation.y; adminGroup.add(capEdge);
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.35, 5.2, 8), goldTrimMat);
-  spire.position.set(9.5, 44.8, 0); adminGroup.add(spire);
-
-  const clockFaceMat = new THREE.MeshBasicMaterial({ map: clockTex });
-  [[0, 5.02, 0], [0, -5.02, Math.PI], [5.02, 0, Math.PI / 2], [-5.02, 0, -Math.PI / 2]].forEach(([ox, oz, ry]) => {
-    const face = new THREE.Mesh(new THREE.CircleGeometry(3.0, 24), clockFaceMat);
-    face.position.set(9.5 + ox, 30.2, oz);
-    face.rotation.y = ry;
-    adminGroup.add(face);
-  });
-  scene.add(adminGroup);
 
   // 2. APJ ABDUL KALAM LECTURE COMPLEX (w952148762) — Clerestory Skylight Monitors & South Canopy
   const apjGroup = new THREE.Group();
@@ -1469,16 +1502,82 @@ function initMap() {
     scene.add(benchInst);
   }
 
-  // 8. CENTRAL LIBRARY (r5260165) — Protruding Horizontal Aluminum Louver Fins & Glass Skylight Pyramid
-  const libB = ENRICHED_BUILDINGS.find((b) => b.id === 'r5260165');
-  if (libB && libB.outer) {
-    const louverMat = new THREE.LineBasicMaterial({ color: '#c8f0ee' });
-    for (const ly of [5.5, 9.8, 14.2, 18.4]) {
-      const pts = libB.outer.map(([x, z]) => new THREE.Vector3(x, ly, z));
-      pts.push(pts[0].clone());
-      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), louverMat));
-    }
+  // 8. CENTRAL LIBRARY (r5260165) — Authentic NSUT Library Architecture (ref_library_tele.jpg + crop_library_19z.png!)
+  //    Keeps the exact 28-pt OSM curved-east footprint + OPEN green central courtyard (holes[0]), removes fake pyramid,
+  //    and adds: recessed west glass curtain-wall atrium, flanking twin staircase towers, boxy central roof penthouse,
+  //    2 real flanking skylight sheds north & south of the open courtyard, eastern clerestory skylights & curved terrace
+  //    parapet, and the iconic external Ramp Walk along the south flank!
+  const libGroup = new THREE.Group();
+  libGroup.position.set(93.8, 0, 48.8);
+  libGroup.rotation.y = 0.282; // matches exact OSM building angle (atan2(12.5, 42.3) = 16.4°)
+  const libH = 19.5;
+  const libTowerMat = new THREE.MeshStandardMaterial({ color: '#4687cc', roughness: 0.80, metalness: 0.06 });
+  const libRoofTopMat = new THREE.MeshStandardMaterial({ color: '#7bb7ef', roughness: 0.84 });
+  const libGlassTex = makeTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#184b70';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#cfe5f7';
+    ctx.lineWidth = 4;
+    for (let x = 0; x <= w; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 0; y <= h; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  });
+  // Recessed West Entrance Multi-Pane Glass Curtain-Wall Atrium + Stepped Portico (ref_library_tele.jpg!)
+  const libAtrium = new THREE.Mesh(
+    new THREE.BoxGeometry(1.4, 12.2, 12.8),
+    new THREE.MeshStandardMaterial({ map: libGlassTex, roughness: 0.25, metalness: 0.35 })
+  );
+  libAtrium.position.set(-22.2, 10.6, 0.2);
+  libGroup.add(libAtrium);
+  // Wide twin entry stairs & shaded ground-floor entrance portal leading to Library & Ground-Floor Gym
+  const libPorch = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.55, 16.5), plazaStoneMat);
+  libPorch.position.set(-25.8, 0.32, 0.2);
+  libPorch.receiveShadow = true;
+  libGroup.add(libPorch);
+  // Flanking Twin Symmetrical Staircase Tower Volumes + Boxy Central Rooftop Penthouse (ref_library_tele.jpg!)
+  [
+    { x: -19.5, z: -14.2, w: 8.5, h: 2.6, d: 8.2 },
+    { x: -19.5, z: 14.4, w: 8.5, h: 2.6, d: 8.2 },
+    { x: -15.5, z: 0.2, w: 8.2, h: 3.4, d: 9.6 }
+  ].forEach((t) => {
+    const g = new THREE.BoxGeometry(t.w, t.h, t.d);
+    const m = new THREE.Mesh(g, [libTowerMat, libTowerMat, libRoofTopMat, libRoofTopMat, libTowerMat, libTowerMat]);
+    m.position.set(t.x, libH + t.h * 0.5, t.z);
+    m.castShadow = true;
+    libGroup.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), edgeMat);
+    e.position.copy(m.position);
+    libGroup.add(e);
+  });
+  // 2 Real Long Rooftop Skylight Sheds flanking the North & South sides of the OPEN central courtyard (crop_library_19z.png!)
+  for (const sz of [-12.2, 12.6]) {
+    const sk = new THREE.Mesh(new THREE.BoxGeometry(20.5, 1.5, 5.0), skylightMat);
+    sk.position.set(0.5, libH + 0.78, sz);
+    sk.castShadow = true;
+    libGroup.add(sk);
+    const ske = new THREE.LineSegments(new THREE.EdgesGeometry(sk.geometry, 20), edgeMat);
+    ske.position.copy(sk.position);
+    libGroup.add(ske);
   }
+  // 6 Small Clerestory Rooftop Skylight Monitors along the Curved Eastern Wing (crop_library_19z.png!)
+  for (let i = 0; i < 6; i++) {
+    const ang = -0.58 + (i / 5) * 1.16;
+    const cl = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 2.2), skylightMat);
+    cl.position.set(13.5 + Math.cos(ang) * 4.5, libH + 0.58, Math.sin(ang) * 19.5);
+    cl.rotation.y = -ang * 0.5;
+    libGroup.add(cl);
+  }
+  // Iconic External "Ramp Walk to the Library" along the South Facade (crop_library_19z.png!)
+  const rampBase = new THREE.Mesh(new THREE.BoxGeometry(34, 4.5, 4.2), libTowerMat);
+  rampBase.position.set(-1.5, 2.25, 25.8);
+  rampBase.castShadow = true;
+  const rampSlope = new THREE.Mesh(new THREE.BoxGeometry(32, 0.85, 3.8), creamMat);
+  rampSlope.position.set(-1.5, 5.2, 25.8);
+  rampSlope.rotation.z = 0.14;
+  rampSlope.castShadow = true;
+  const rampEdge = new THREE.LineSegments(new THREE.EdgesGeometry(rampBase.geometry, 20), edgeMat);
+  rampEdge.position.copy(rampBase.position);
+  libGroup.add(rampBase, rampSlope, rampEdge);
+  scene.add(libGroup);
 
   // Connecting skywalk bridge linking Block 4 <-> Connecting Block <-> Block 5
   const bridgeMat = new THREE.MeshStandardMaterial({ color: '#8ac2f4', roughness: 0.7, metalness: 0.1 });
@@ -1656,15 +1755,6 @@ function initMap() {
   }
   addGateArch(-288.1, 256.7, 1.84, 15);
   addGateArch(-446.8, -263.2, 1.84, 11);
-
-  // Central Library skylight atrium pyramid & crisp architectural sun louvers (95.9, 48.2)
-  const libSkylight = new THREE.Mesh(
-    new THREE.ConeGeometry(10.5, 5.2, 4),
-    new THREE.MeshStandardMaterial({ color: '#4cd4c0', transparent: true, opacity: 0.72, roughness: 0.25, metalness: 0.35 })
-  );
-  libSkylight.position.set(95.9, 21.8, 48.2);
-  libSkylight.rotation.y = Math.PI / 4;
-  scene.add(libSkylight);
 
   // Open-air stepped Amphitheater beside Students' Centre (-134, -72)
   for (let tier = 0; tier < 4; tier++) {
