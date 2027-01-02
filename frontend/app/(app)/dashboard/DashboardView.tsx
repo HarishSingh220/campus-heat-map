@@ -11,7 +11,7 @@ const QUICK_LINKS = [
     section: "Campus activity",
     label: "Event Feed",
     description:
-      "A stream for ongoing and upcoming campus events. This section is being prepared; published notices are on the Forum.",
+      "See what is happening on campus right now and what is coming up next, with venue links to the campus map.",
     action: "Open event feed",
   },
   {

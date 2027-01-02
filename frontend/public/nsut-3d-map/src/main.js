@@ -24,6 +24,32 @@ import {
 
 const LOW_STAND_IDS = new Set(['w984175158', 'w984175159', 'w984175160', 'w984175161']);
 
+// Venue projection shared with the frontend (36 m crowd tiles and event pins).
+const CAMPUS_ORIGIN_LAT = 28.6108;
+const CAMPUS_ORIGIN_LNG = 77.0382;
+const EVENT_PIN_MAX = 200;
+const EVENT_PIN_GROUP_METERS = 12;
+
+function projectCampusPoint(lat, lng) {
+  return {
+    x: (lng - CAMPUS_ORIGIN_LNG) * 111320 * Math.cos((CAMPUS_ORIGIN_LAT * Math.PI) / 180),
+    z: (CAMPUS_ORIGIN_LAT - lat) * 111320
+  };
+}
+
+function pointInCampusBoundary(x, z) {
+  let inside = false;
+  for (let i = 0, j = CAMPUS_BOUNDARY.length - 1; i < CAMPUS_BOUNDARY.length; j = i++) {
+    const xi = CAMPUS_BOUNDARY[i][0];
+    const zi = CAMPUS_BOUNDARY[i][1];
+    const xj = CAMPUS_BOUNDARY[j][0];
+    const zj = CAMPUS_BOUNDARY[j][1];
+    const crosses = (zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi;
+    if (crosses) inside = !inside;
+  }
+  return inside;
+}
+
 const PALETTE = {
   outerGround: '#9fb4c7',
   campusBaseGrass: '#88c58d',
@@ -2136,10 +2162,201 @@ function initMap() {
     renderer.setSize(w, h, false);
   });
 
+  // ---- Upcoming event venue pins (public notice metadata only) ----
+  const eventPinsLayer = document.createElement('div');
+  eventPinsLayer.id = 'event-pins-layer';
+  eventPinsLayer.setAttribute('role', 'group');
+  eventPinsLayer.setAttribute('aria-label', 'Upcoming event venues');
+  document.body.appendChild(eventPinsLayer);
+
+  let eventPinClusters = [];
+  let eventPinByEventId = new Map();
+  let selectedEventId = null;
+  let pendingFocusEventId = null;
+  const tmpEventVec = new THREE.Vector3();
+
+  function clearEventPins() {
+    for (const cluster of eventPinClusters) {
+      if (cluster.btn && cluster.btn.parentNode) cluster.btn.parentNode.removeChild(cluster.btn);
+    }
+    eventPinClusters = [];
+    eventPinByEventId = new Map();
+    eventPinsLayer.textContent = '';
+  }
+
+  function eventPinLabel(cluster) {
+    const count = cluster.events.length;
+    if (count === 1) {
+      const only = cluster.events[0];
+      return `Upcoming event at ${only.venue || 'campus venue'}: ${only.name}`;
+    }
+    const active = cluster.activeIndex >= 0
+      ? cluster.events[cluster.activeIndex % count]
+      : cluster.events[0];
+    const names = cluster.events.map((event) => event.name).join('; ');
+    return `${count} upcoming events at this venue, showing ${active.name}. ${names}. Activate to cycle through them.`;
+  }
+
+  function updateEventPinSelection() {
+    for (const cluster of eventPinClusters) {
+      if (!cluster.btn) continue;
+      const selected = Boolean(selectedEventId) && cluster.events.some((event) => event.id === selectedEventId);
+      cluster.btn.classList.toggle('is-selected', selected);
+      cluster.btn.setAttribute('aria-label', eventPinLabel(cluster));
+      const active = cluster.activeIndex >= 0
+        ? cluster.events[cluster.activeIndex % cluster.events.length]
+        : cluster.events[0];
+      cluster.btn.title = active.venue ? `${active.name} — ${active.venue}` : active.name;
+    }
+  }
+
+  function focusEventPin(eventId, fly) {
+    const cluster = eventPinByEventId.get(eventId);
+    if (!cluster) {
+      selectedEventId = eventId;
+      pendingFocusEventId = eventId;
+      updateEventPinSelection();
+      return false;
+    }
+    pendingFocusEventId = null;
+    const index = cluster.events.findIndex((event) => event.id === eventId);
+    if (index >= 0) cluster.activeIndex = index;
+    selectedEventId = eventId;
+    updateEventPinSelection();
+    if (fly) flyTarget = { x: cluster.x, z: cluster.z, dist: 300 };
+    return true;
+  }
+
+  function selectEventInCluster(cluster) {
+    if (!cluster.events.length) return;
+    cluster.activeIndex = (cluster.activeIndex + 1) % cluster.events.length;
+    const event = cluster.events[cluster.activeIndex];
+    selectedEventId = event.id;
+    pendingFocusEventId = null;
+    updateEventPinSelection();
+    flyTarget = { x: cluster.x, z: cluster.z, dist: 300 };
+    if (window.parent !== window) {
+      window.parent.postMessage(
+        { type: 'campus-map:event-selected', eventId: event.id },
+        window.location.origin
+      );
+    }
+  }
+
+  function makeEventPinButton(cluster) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'event-pin';
+    const box = document.createElement('span');
+    box.className = 'event-pin-box';
+    box.setAttribute('aria-hidden', 'true');
+    box.textContent = 'EV';
+    btn.appendChild(box);
+    if (cluster.events.length > 1) {
+      const badge = document.createElement('span');
+      badge.className = 'event-pin-badge';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.textContent = String(cluster.events.length);
+      btn.appendChild(badge);
+    }
+    btn.addEventListener('click', (clickEvent) => {
+      clickEvent.stopPropagation();
+      selectEventInCluster(cluster);
+    });
+    return btn;
+  }
+
+  function setEventPins(rawEvents) {
+    clearEventPins();
+    if (!Array.isArray(rawEvents)) {
+      updateEventPinSelection();
+      return;
+    }
+
+    const seen = new Set();
+    const valid = [];
+    for (const item of rawEvents) {
+      if (valid.length >= EVENT_PIN_MAX) break;
+      if (!item || typeof item !== 'object') continue;
+      const id = typeof item.id === 'string' ? item.id : '';
+      if (!id || seen.has(id)) continue;
+      const lat = typeof item.lat === 'number' ? item.lat : Number(item.lat);
+      const lng = typeof item.lng === 'number' ? item.lng : Number(item.lng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+      const point = projectCampusPoint(lat, lng);
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.z)) continue;
+      if (!pointInCampusBoundary(point.x, point.z)) continue;
+      seen.add(id);
+      valid.push({
+        id,
+        name: typeof item.name === 'string' && item.name.trim() ? item.name : 'Untitled event',
+        venue: typeof item.venue === 'string' ? item.venue : '',
+        lat,
+        lng,
+        x: point.x,
+        z: point.z
+      });
+    }
+
+    // Group events within 12 m of the cluster centre into one pin.
+    const clusters = [];
+    for (const event of valid) {
+      let group = null;
+      for (const cluster of clusters) {
+        if (Math.hypot(cluster.x - event.x, cluster.z - event.z) <= EVENT_PIN_GROUP_METERS) {
+          group = cluster;
+          break;
+        }
+      }
+      if (group) {
+        group.events.push(event);
+      } else {
+        clusters.push({ x: event.x, z: event.z, events: [event], activeIndex: -1, btn: null, vec: null });
+      }
+    }
+
+    for (const cluster of clusters) {
+      const btn = makeEventPinButton(cluster);
+      cluster.btn = btn;
+      cluster.vec = new THREE.Vector3();
+      for (const event of cluster.events) eventPinByEventId.set(event.id, cluster);
+      eventPinsLayer.appendChild(btn);
+    }
+    eventPinClusters = clusters;
+
+    if (selectedEventId) {
+      const cluster = eventPinByEventId.get(selectedEventId);
+      if (cluster) {
+        cluster.activeIndex = Math.max(0, cluster.events.findIndex((event) => event.id === selectedEventId));
+      }
+    }
+    updateEventPinSelection();
+
+    if (pendingFocusEventId && eventPinByEventId.has(pendingFocusEventId)) {
+      focusEventPin(pendingFocusEventId, true);
+    }
+  }
+
   window.addEventListener('message', (event) => {
     if (event.origin !== window.location.origin || event.source !== window.parent) return;
     if (event.data?.type === 'campus-map:request-ready') {
       window.parent.postMessage({ type: 'campus-map:ready' }, window.location.origin);
+      return;
+    }
+    if (event.data?.type === 'campus-map:events') {
+      setEventPins(event.data.events);
+      return;
+    }
+    if (event.data?.type === 'campus-map:focus-event') {
+      const eventId = event.data.eventId;
+      if (typeof eventId === 'string' && eventId.length > 0) {
+        focusEventPin(eventId, true);
+      } else if (eventId === null) {
+        selectedEventId = null;
+        pendingFocusEventId = null;
+        updateEventPinSelection();
+      }
       return;
     }
     if (event.data?.type !== 'campus-map:counts') return;
@@ -2166,8 +2383,26 @@ function initMap() {
         selectedSquare: selectedSquare ? selectedSquare.code : null,
         showGrid,
         showLabels,
-        pins: LANDMARK_PINS.length
+        pins: LANDMARK_PINS.length,
+        eventPins: eventPinClusters.length,
+        eventPinEvents: eventPinClusters.reduce((sum, cluster) => sum + cluster.events.length, 0),
+        selectedEventId
       };
+    },
+    getEventPins() {
+      return eventPinClusters.map((cluster) => ({
+        x: cluster.x,
+        z: cluster.z,
+        count: cluster.events.length,
+        selected: Boolean(selectedEventId) && cluster.events.some((event) => event.id === selectedEventId),
+        events: cluster.events.map((event) => ({
+          id: event.id,
+          name: event.name,
+          venue: event.venue,
+          lat: event.lat,
+          lng: event.lng
+        }))
+      }));
     }
   };
 
@@ -2294,6 +2529,27 @@ function initMap() {
     }
     for (let i = poolIdx; i < GRID_LABEL_POOL_SIZE; i++) {
       gridLabelPool[i].style.display = 'none';
+    }
+
+    // 4. Upcoming event venue pins (newsprint notice stamps)
+    for (const cluster of eventPinClusters) {
+      if (!cluster.btn) continue;
+      tmpEventVec.set(cluster.x, 1.2, cluster.z).project(cam);
+      if (
+        tmpEventVec.z > 1 ||
+        tmpEventVec.z < -1 ||
+        tmpEventVec.x < -1.06 ||
+        tmpEventVec.x > 1.06 ||
+        tmpEventVec.y < -1.06 ||
+        tmpEventVec.y > 1.06
+      ) {
+        cluster.btn.style.display = 'none';
+        continue;
+      }
+      const px = (tmpEventVec.x * 0.5 + 0.5) * w;
+      const py = (-tmpEventVec.y * 0.5 + 0.5) * h;
+      cluster.btn.style.display = 'flex';
+      cluster.btn.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
     }
   }
 

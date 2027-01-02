@@ -14,6 +14,8 @@ import {
 } from "@/components/Feedback";
 import { LocationPicker } from "@/components/LocationPicker";
 import { Stamp } from "@/components/Stamp";
+import { VenueClashNotice } from "@/components/VenueClashNotice";
+import { useVenueClashes } from "@/hooks/useVenueClashes";
 import {
   createTopic,
   getMe,
@@ -478,6 +480,14 @@ function TopicForm({
     previewStart && previewEnd
       ? getEventTiming(previewStart, previewEnd, allDay, zoneTrimmed)
       : null;
+  const venueClashes = useVenueClashes({
+    startsAt: previewStart,
+    endsAt: previewEnd,
+    lat: location.lat,
+    lng: location.lng,
+    locationName: location.name,
+    enabled: zoneValid,
+  });
   const timezoneHint = errors.timezone
     ? errors.timezone
     : zoneTrimmed.length === 0
@@ -824,6 +834,10 @@ function TopicForm({
             if (formError) setFormError(null);
           }}
           error={errors.locationName ?? null}
+        />
+        <VenueClashNotice
+          clashes={venueClashes.clashes}
+          loading={venueClashes.loading}
         />
       </fieldset>
 

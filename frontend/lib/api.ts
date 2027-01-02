@@ -59,6 +59,8 @@ import type {
   UpdateTopicInput,
   User,
   UserResponse,
+  VenueClashParams,
+  VenueClashesResponse,
 } from "@/lib/types";
 
 const LOCAL_API_URL = "http://localhost:5000";
@@ -636,6 +638,24 @@ export async function getCampusMapCounts(
     { signal },
   );
   return response.tiles;
+}
+
+export async function getVenueClashes(
+  params: VenueClashParams,
+  signal?: AbortSignal,
+): Promise<VenueClashesResponse> {
+  const search = new URLSearchParams();
+  search.set("starts_at", params.starts_at);
+  search.set("ends_at", params.ends_at);
+  search.set("lat", String(params.lat));
+  search.set("lng", String(params.lng));
+  const locationName = params.location_name?.trim();
+  if (locationName) search.set("location_name", locationName);
+  if (params.exclude_id) search.set("exclude_id", params.exclude_id);
+  return request<VenueClashesResponse>(
+    `/api/events/venue-clashes?${search.toString()}`,
+    { signal },
+  );
 }
 
 export async function startLocationSession(

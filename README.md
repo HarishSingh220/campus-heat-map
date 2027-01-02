@@ -19,6 +19,13 @@ a public profile with a reputation score.
 - **Event lifecycle** — society editors and authors can edit notices, cancel
   with a reason, reschedule with a “rescheduled from” stamp, and pin an update.
   Cancelled notices stay visible with a stamp but leave the Upcoming list.
+- **Feed** at `/feed` — signed-in readers see ongoing and upcoming events
+  grouped into “On now” and “Coming up”, with venue links to the campus map.
+- **Event venue pins** — the campus map shows upcoming event venues with a
+  dispatch panel, and event notices link to the venue on the map.
+- **Venue clash warnings** — organizers see a non-blocking warning when another
+  published event overlaps the same venue and time while creating or editing an
+  event.
 - **Profile** at `/profile` — display name, avatar, bio, joined date, reaction
   history and reputation.
 - **Reputation** — `profiles.reputation` (`0`–`1,000,000`, default `0`), returned
@@ -259,6 +266,7 @@ All endpoints except `GET /api/health` require
 | POST | `/api/forum/topics` | verified authors or society owners/editors; event dates, lifecycle fields, optional capacity/waitlist |
 | GET, PATCH, DELETE | `/api/forum/topics/<id>` | detail + comments / edit, cancel, reschedule, pin / delete own topic |
 | GET | `/api/forum/topics/<id>/calendar.ics` | authenticated `.ics` calendar download |
+| GET | `/api/events/venue-clashes` | overlapping published/rescheduled events at the same venue (`starts_at`, `ends_at`, `lat`, `lng`, optional `location_name` and `exclude_id`); up to 10 ordered by `starts_at` |
 | PUT, DELETE | `/api/forum/topics/<id>/rsvp` | set Going / Interested / Not going or clear your RSVP |
 | GET | `/api/forum/topics/<id>/attendees` | organizer-only attendee list |
 | POST | `/api/forum/topics/<id>/comments` | comment on a topic |

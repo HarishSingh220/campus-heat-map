@@ -576,6 +576,41 @@ class TopicListQuery(BaseModel):
     view: Literal["upcoming", "past", "all"] = "all"
 
 
+class VenueClashesQuery(StrictModel):
+    starts_at: datetime
+    ends_at: datetime
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    exclude_id: Optional[uuid.UUID] = None
+    location_name: Optional[str] = None
+
+    @field_validator("starts_at", mode="before")
+    @classmethod
+    def _v_starts_at(cls, value):
+        return _parse_aware_utc(value, "starts_at")
+
+    @field_validator("ends_at", mode="before")
+    @classmethod
+    def _v_ends_at(cls, value):
+        return _parse_aware_utc(value, "ends_at")
+
+    @field_validator("exclude_id", mode="before")
+    @classmethod
+    def _v_exclude_id(cls, value):
+        return _optional_uuid(value, "exclude_id")
+
+    @field_validator("location_name", mode="before")
+    @classmethod
+    def _v_location_name(cls, value):
+        return _optional_trimmed(value, "location_name", 200)
+
+    @model_validator(mode="after")
+    def _validate_window(self):
+        if self.ends_at <= self.starts_at:
+            raise ValueError("ends_at must be after starts_at.")
+        return self
+
+
 class RsvpUpdate(StrictModel):
     status: str
 

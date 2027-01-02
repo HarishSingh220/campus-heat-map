@@ -157,6 +157,29 @@ export interface TopicsResponse {
   total: number;
 }
 
+export interface VenueClash {
+  id: string;
+  event_name: string;
+  starts_at: string;
+  ends_at: string;
+  timezone: string;
+  status: "published" | "rescheduled";
+  location: Location;
+}
+
+export interface VenueClashesResponse {
+  clashes: VenueClash[];
+}
+
+export interface VenueClashParams {
+  starts_at: string;
+  ends_at: string;
+  lat: number;
+  lng: number;
+  location_name?: string;
+  exclude_id?: string;
+}
+
 export interface TopicsParams extends PageParams {
   view?: TopicView;
 }

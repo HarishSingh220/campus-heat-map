@@ -1046,6 +1046,12 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                     <dt className={FACT_LABEL}>Venue</dt>
                     <dd className="mt-0.5 break-words leading-snug">
                       {topic.location.name}
+                      <Link
+                        href={`/campus-map?event=${topic.id}`}
+                        className={`${LINK_UNDERLINE} mt-1 flex min-h-11 items-center text-sm font-bold`}
+                      >
+                        Open venue on campus map
+                      </Link>
                     </dd>
                   </div>
                   <div>

@@ -6,6 +6,8 @@ import { DeleteControl } from "@/components/DeleteControl";
 import { InlineAlert } from "@/components/Feedback";
 import { LocationPicker } from "@/components/LocationPicker";
 import { Stamp } from "@/components/Stamp";
+import { VenueClashNotice } from "@/components/VenueClashNotice";
+import { useVenueClashes } from "@/hooks/useVenueClashes";
 import {
   deleteTopic,
   toApiError,
@@ -89,6 +91,40 @@ function EditEventForm({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const zoneTrimmed = timezone.trim();
+  const zoneValid = zoneTrimmed.length > 0 && isValidTimeZone(zoneTrimmed);
+  const previewStart =
+    zoneValid && startsAt.length > 0
+      ? localDateTimeToIso(
+          allDay
+            ? startsAt.length >= 10
+              ? `${dateOnly(startsAt)}T00:00`
+              : startsAt
+            : startsAt,
+          zoneTrimmed,
+        )
+      : null;
+  const previewEnd =
+    zoneValid && endsAt.length > 0
+      ? localDateTimeToIso(
+          allDay
+            ? endsAt.length >= 10
+              ? `${dateOnly(endsAt)}T23:59`
+              : endsAt
+            : endsAt,
+          zoneTrimmed,
+        )
+      : null;
+  const venueClashes = useVenueClashes({
+    startsAt: previewStart,
+    endsAt: previewEnd,
+    lat: location.lat,
+    lng: location.lng,
+    locationName: location.name,
+    excludeId: topic.id,
+    enabled: zoneValid,
+  });
 
   const dirty =
     eventName !== topic.event_name ||
@@ -564,6 +600,11 @@ function EditEventForm({
           error={fieldErrors.location ?? null}
         />
       </div>
+
+      <VenueClashNotice
+        clashes={venueClashes.clashes}
+        loading={venueClashes.loading}
+      />
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <button
