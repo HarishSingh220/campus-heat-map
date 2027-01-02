@@ -2,7 +2,7 @@ name: Backend CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, jivesh]
     paths:
       - "backend/**"
       - ".github/workflows/backend-ci.yml"
@@ -43,6 +43,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Run Wave 2 engagement tests
+        run: >-
+          python -m pytest -q
+          tests/test_wave2_analytics.py
+          tests/test_wave2_checkin_feedback.py
+          tests/test_wave2_cohosts.py
+          tests/test_wave2_media.py
+          tests/test_wave2_recurrence_calendar.py
+          tests/test_wave2_saves_notifications.py
 
       - name: Run pytest
         run: python -m pytest -q

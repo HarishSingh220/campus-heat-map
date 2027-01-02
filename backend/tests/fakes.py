@@ -45,6 +45,12 @@ TOPIC_C_ID = "10000000-0000-0000-0000-000000000003"
 COMMENT_A_ID = "20000000-0000-0000-0000-000000000001"
 COMMENT_B_ID = "20000000-0000-0000-0000-000000000002"
 
+SOCIETY_A_ID = "aaaaaaaa-0000-4000-8000-000000000001"
+SOCIETY_B_ID = "bbbbbbbb-0000-4000-8000-000000000002"
+SOCIETY_A_SLUG = "robotics-club"
+SOCIETY_B_SLUG = "arts-club"
+SOCIETY_CLAIM_ID = "cccccccc-0000-4000-8000-000000000001"
+
 
 def auth(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
@@ -169,13 +175,35 @@ class FakeDB:
         self.topics = []
         self.comments = []
         self.reactions = []
+        self.societies = []
+        self.society_members = []
+        self.society_claims = []
+        self.society_followers = []
+        self.rsvps = []
+        self.event_saves = []
+        self.notifications = []
+        self.event_media = []
+        self.event_cohosts = []
+        self.event_checkin_codes = []
+        self.event_checkins = []
+        self.event_feedback = []
         self.location_requests = []
         self.location_shared_locations = []
+        self.storage_uploads = []
+        self.storage_removed = []
+        self.storage_tokens = []
+        self.simulate_storage_failure = False
+        self.simulate_signed_url_failure = False
         self.admin_audit_log = []
         self._tick = 0
         self._base_time = datetime(2026, 3, 1, 12, 0, tzinfo=timezone.utc)
         self.simulate_reaction_409 = False
         self.rpc_calls = []
+        self.rsvp_rpc_calls = []
+        self.rsvp_write_calls = []
+        self.attendee_rpc_calls = []
+        self.society_rpc_calls = []
+        self.society_write_calls = []
         self.profile_gets = []
         self.profile_patch_payloads = []
         self.admin_rpc_calls = []
@@ -274,6 +302,75 @@ class FakeDB:
                 },
             ]
         )
+        now = datetime.now(timezone.utc)
+
+        def _iso(delta_days, delta_hours=0):
+            return (now + timedelta(days=delta_days, hours=delta_hours)).isoformat()
+
+        self.societies.extend(
+            [
+                {
+                    "id": SOCIETY_A_ID,
+                    "name": "Robotics Club",
+                    "slug": SOCIETY_A_SLUG,
+                    "description": "Build and battle robots.",
+                    "logo_url": None,
+                    "contact_email": "robotics@campus.edu",
+                    "website_url": "https://robotics.example.com",
+                    "instagram_url": None,
+                    "linkedin_url": None,
+                    "verified_at": "2026-01-10T10:00:00+00:00",
+                    "created_by": USER_B_ID,
+                    "created_at": "2026-01-10T09:00:00+00:00",
+                    "updated_at": "2026-01-10T09:00:00+00:00",
+                },
+                {
+                    "id": SOCIETY_B_ID,
+                    "name": "Arts Club",
+                    "slug": SOCIETY_B_SLUG,
+                    "description": "Paints and crafts.",
+                    "logo_url": None,
+                    "contact_email": None,
+                    "website_url": None,
+                    "instagram_url": None,
+                    "linkedin_url": None,
+                    "verified_at": None,
+                    "created_by": USER_A_ID,
+                    "created_at": "2026-01-11T09:00:00+00:00",
+                    "updated_at": "2026-01-11T09:00:00+00:00",
+                },
+            ]
+        )
+        self.society_members.extend(
+            [
+                {
+                    "society_id": SOCIETY_A_ID,
+                    "user_id": USER_B_ID,
+                    "role": "owner",
+                    "created_at": "2026-01-10T09:30:00+00:00",
+                },
+                {
+                    "society_id": SOCIETY_A_ID,
+                    "user_id": USER_A_ID,
+                    "role": "editor",
+                    "created_at": "2026-01-10T09:35:00+00:00",
+                },
+            ]
+        )
+        self.society_claims.extend(
+            [
+                {
+                    "id": SOCIETY_CLAIM_ID,
+                    "society_id": SOCIETY_B_ID,
+                    "user_id": USER_UNVERIFIED_ID,
+                    "message": "I would like to help run the Arts Club.",
+                    "status": "pending",
+                    "created_at": "2026-01-12T09:00:00+00:00",
+                    "reviewed_at": None,
+                    "reviewed_by": None,
+                }
+            ]
+        )
         self.topics.extend(
             [
                 {
@@ -283,10 +380,21 @@ class FakeDB:
                     "description": "Meet all the societies.",
                     "host": "Student Union",
                     "society": "Events Club",
+                    "society_id": None,
                     "location_name": "Main Quad",
                     "location_lat": 12.9716,
                     "location_lng": 77.5946,
                     "location_place_id": "place-quad",
+                    "starts_at": _iso(2),
+                    "ends_at": _iso(2, 2),
+                    "all_day": False,
+                    "timezone": "Asia/Kolkata",
+                    "status": "published",
+                    "cancelled_reason": None,
+                    "rescheduled_from": None,
+                    "pinned_update": None,
+                    "capacity": None,
+                    "waitlist_enabled": False,
                     "created_at": "2026-01-01T10:00:00+00:00",
                     "updated_at": "2026-01-01T10:00:00+00:00",
                 },
@@ -297,10 +405,21 @@ class FakeDB:
                     "description": "Show and tell with robots.",
                     "host": "Bob",
                     "society": "Robotics Club",
+                    "society_id": SOCIETY_A_ID,
                     "location_name": "Engineering Hall",
                     "location_lat": 12.972,
                     "location_lng": 77.595,
                     "location_place_id": None,
+                    "starts_at": _iso(5),
+                    "ends_at": _iso(5, 2),
+                    "all_day": False,
+                    "timezone": "Asia/Kolkata",
+                    "status": "published",
+                    "cancelled_reason": None,
+                    "rescheduled_from": None,
+                    "pinned_update": None,
+                    "capacity": 2,
+                    "waitlist_enabled": True,
                     "created_at": "2026-01-05T10:00:00+00:00",
                     "updated_at": "2026-01-05T10:00:00+00:00",
                 },
@@ -311,10 +430,21 @@ class FakeDB:
                     "description": "An older event.",
                     "host": "Alice",
                     "society": "Arts Club",
+                    "society_id": None,
                     "location_name": "North Lawn",
                     "location_lat": 12.97,
                     "location_lng": 77.59,
                     "location_place_id": None,
+                    "starts_at": _iso(-10),
+                    "ends_at": _iso(-9),
+                    "all_day": False,
+                    "timezone": "Asia/Kolkata",
+                    "status": "published",
+                    "cancelled_reason": None,
+                    "rescheduled_from": None,
+                    "pinned_update": None,
+                    "capacity": None,
+                    "waitlist_enabled": False,
                     "created_at": "2025-12-31T10:00:00+00:00",
                     "updated_at": "2025-12-31T10:00:00+00:00",
                 },
@@ -384,8 +514,36 @@ _STORE_ATTRS = {
     "forum_topics": "topics",
     "forum_comments": "comments",
     "forum_reactions": "reactions",
+    "societies": "societies",
+    "society_members": "society_members",
+    "society_claims": "society_claims",
+    "society_followers": "society_followers",
+    "forum_event_rsvps": "rsvps",
+    "event_saves": "event_saves",
+    "notifications": "notifications",
+    "event_media": "event_media",
+    "event_cohosts": "event_cohosts",
+    "event_checkin_codes": "event_checkin_codes",
+    "event_checkins": "event_checkins",
+    "event_feedback": "event_feedback",
     "location_requests": "location_requests",
     "location_shared_locations": "location_shared_locations",
+    "admin_audit_log": "admin_audit_log",
+}
+
+_UUID_COLUMNS = {
+    "id",
+    "author_id",
+    "user_id",
+    "topic_id",
+    "society_id",
+    "society_ref_id",
+    "admin_id",
+    "target_user_id",
+    "reviewed_by",
+    "added_by",
+    "created_by",
+    "series_id",
 }
 
 
@@ -407,25 +565,102 @@ def _header(headers, name):
     return None
 
 
+def _parse_dt(value):
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        try:
+            dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _compare_values(column, value, expected):
+    left_dt = _parse_dt(value)
+    right_dt = _parse_dt(expected)
+    if left_dt is not None and right_dt is not None:
+        return left_dt, right_dt
+    return str(value), str(expected)
+
+
 def _match_filter(row, column, expression) -> bool:
     if expression is None:
         return True
     expression = str(expression)
-    if expression.startswith("eq."):
-        expected = expression[3:]
-        value = row.get(column)
-        if column in ("id", "author_id", "user_id", "topic_id"):
-            return str(value).lower() == expected.lower()
-        if isinstance(value, bool):
-            return str(value).lower() == expected.lower()
-        return str(value) == expected
+    value = row.get(column)
+    if expression == "is.null":
+        return value is None
+    if expression == "not.is.null":
+        return value is not None
+    for op in ("eq.", "neq."):
+        if expression.startswith(op):
+            expected = expression[len(op):]
+            if column in _UUID_COLUMNS:
+                equal = str(value).lower() == expected.lower()
+            elif isinstance(value, bool):
+                equal = str(value).lower() == expected.lower()
+            else:
+                equal = str(value) == expected
+            return equal if op == "eq." else not equal
+    for op in ("gt.", "gte.", "lt.", "lte."):
+        if expression.startswith(op):
+            expected = expression[len(op):]
+            if value is None:
+                return False
+            left, right = _compare_values(column, value, expected)
+            if op == "gt.":
+                return left > right
+            if op == "gte.":
+                return left >= right
+            if op == "lt.":
+                return left < right
+            return left <= right
     if expression.startswith("in.(") and expression.endswith(")"):
         inner = expression[4:-1]
         values = [part.strip().strip('"') for part in inner.split(",") if part.strip()]
-        if column in ("id", "author_id", "user_id", "topic_id"):
-            return str(row.get(column)).lower() in {value.lower() for value in values}
-        return str(row.get(column)) in values
-    return str(row.get(column)) == expression
+        if column in _UUID_COLUMNS:
+            return str(value).lower() in {item.lower() for item in values}
+        return str(value) in values
+    return str(value) == expression
+
+
+def _split_or_clauses(inner):
+    clauses = []
+    depth = 0
+    current = []
+    for char in inner:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        if char == "," and depth == 0:
+            clauses.append("".join(current))
+            current = []
+        else:
+            current.append(char)
+    if current:
+        clauses.append("".join(current))
+    return [clause.strip() for clause in clauses if clause.strip()]
+
+
+def _match_or(row, expression) -> bool:
+    text = str(expression)
+    if text.startswith("or="):
+        text = text[3:]
+    if text.startswith("(") and text.endswith(")"):
+        text = text[1:-1]
+    for clause in _split_or_clauses(text):
+        if "." not in clause:
+            continue
+        column, rest = clause.split(".", 1)
+        if _match_filter(row, column.strip(), rest.strip()):
+            return True
+    return False
 
 
 def _filter_rows(rows, params):
@@ -434,6 +669,11 @@ def _filter_rows(rows, params):
         matched = True
         for key, value in (params or {}).items():
             if key in ("select", "order", "limit", "offset"):
+                continue
+            if key == "or":
+                if not _match_or(row, value):
+                    matched = False
+                    break
                 continue
             if not _match_filter(row, key, value):
                 matched = False
@@ -550,6 +790,9 @@ class FakeClient:
             return str(fake_verify_token(self.token).get("sub", "")).lower()
         except Exception:
             return ""
+
+    def _is_service(self):
+        return self.token == ADMIN_SECRET_KEY
 
     def _require_service_token(self):
         """Admin RPCs only work with the service-role/secret token, never a user token."""
@@ -709,6 +952,1068 @@ class FakeClient:
         result.sort(key=lambda row: (row["topic_id"], row["emoji"]))
         return result
 
+    def _find_topic(self, topic_id):
+        for topic in self.db.topics:
+            if str(topic.get("id")).lower() == str(topic_id).lower():
+                return topic
+        return None
+
+    def _is_society_manager(self, user_id, society_id):
+        if not user_id or not society_id:
+            return False
+        for member in self.db.society_members:
+            if (
+                str(member.get("society_id")).lower() == str(society_id).lower()
+                and str(member.get("user_id")).lower() == str(user_id).lower()
+                and member.get("role") in ("owner", "editor")
+            ):
+                return True
+        return False
+
+    def _visible_topic(self, topic_id, user_id):
+        topic = self._find_topic(topic_id)
+        if topic is None:
+            return None
+        if topic.get("status") == "draft" and not self._is_service():
+            is_author = (
+                str(topic.get("author_id")).lower() == str(user_id).lower()
+            )
+            is_manager = self._is_society_manager(
+                user_id, topic.get("society_id")
+            )
+            if not is_author and not is_manager:
+                return None
+        return topic
+
+    def _rsvp_summary(self, topic_id, user_id):
+        topic_key = str(topic_id).lower()
+        rows = [
+            row
+            for row in self.db.rsvps
+            if str(row.get("topic_id")).lower() == topic_key
+        ]
+        going = sum(
+            1
+            for row in rows
+            if row.get("status") == "going" and not row.get("waitlisted")
+        )
+        interested = sum(1 for row in rows if row.get("status") == "interested")
+        waitlisted = sum(
+            1
+            for row in rows
+            if row.get("status") == "going" and row.get("waitlisted")
+        )
+        mine = next(
+            (
+                row
+                for row in rows
+                if str(row.get("user_id")).lower() == str(user_id).lower()
+            ),
+            None,
+        )
+        return {
+            "topic_id": str(topic_id),
+            "going_count": going,
+            "interested_count": interested,
+            "waitlisted_count": waitlisted,
+            "my_status": mine.get("status") if mine else None,
+            "my_waitlisted": bool(mine.get("waitlisted", False)) if mine else False,
+        }
+
+    def _promote_waitlisted(self, topic, now_iso):
+        capacity = topic.get("capacity")
+        if capacity is None:
+            return
+        topic_key = str(topic.get("id")).lower()
+        while True:
+            rows = [
+                row
+                for row in self.db.rsvps
+                if str(row.get("topic_id")).lower() == topic_key
+            ]
+            going = sum(
+                1
+                for row in rows
+                if row.get("status") == "going" and not row.get("waitlisted")
+            )
+            if going >= capacity:
+                return
+            waiting = [
+                row
+                for row in rows
+                if row.get("status") == "going" and row.get("waitlisted")
+            ]
+            if not waiting:
+                return
+            waiting.sort(
+                key=lambda row: (
+                    str(row.get("updated_at") or ""),
+                    str(row.get("created_at") or ""),
+                    str(row.get("user_id") or ""),
+                )
+            )
+            waiting[0]["waitlisted"] = False
+            waiting[0]["updated_at"] = now_iso
+
+    def _rpc_forum_event_rsvp_summaries(self, payload):
+        payload = payload or {}
+        requested = payload.get("p_topic_ids") or []
+        if not isinstance(requested, list):
+            raise ApiError("bad_request", "Malformed request.", 400)
+        ids = [str(topic_id) for topic_id in requested if topic_id is not None]
+        self.db.rsvp_rpc_calls.append(list(ids))
+        user_id = self._current_user_id()
+        seen = set()
+        result = []
+        for topic_id in ids:
+            key = topic_id.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            result.append(self._rsvp_summary(topic_id, user_id))
+        return result
+
+    def _require_rpc_user(self):
+        user_id = self._current_user_id()
+        if not user_id:
+            raise ApiError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            )
+        return user_id
+
+    def _rpc_set_event_rsvp(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        status = payload.get("p_status")
+        self.db.rsvp_write_calls.append(
+            {"name": "set_event_rsvp", "payload": copy.deepcopy(payload)}
+        )
+        if not topic_id:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        if status not in ("going", "interested", "not_going"):
+            raise ApiError(
+                "validation_error",
+                "status: Must be one of going, interested or not_going.",
+                422,
+            )
+        topic = self._visible_topic(topic_id, user_id)
+        if topic is None:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        ends_at = _parse_dt(topic.get("ends_at"))
+        now = datetime.now(timezone.utc)
+        if topic.get("status") not in ("published", "rescheduled") or (
+            ends_at is not None and ends_at <= now
+        ):
+            raise ApiError("event_closed", "This event is closed.", 409)
+
+        topic_key = str(topic.get("id")).lower()
+        existing = next(
+            (
+                row
+                for row in self.db.rsvps
+                if str(row.get("topic_id")).lower() == topic_key
+                and str(row.get("user_id")).lower() == user_id
+            ),
+            None,
+        )
+        capacity = topic.get("capacity")
+        waitlist_enabled = bool(topic.get("waitlist_enabled", False))
+        waitlisted = False
+        if status == "going" and capacity is not None:
+            others_going = sum(
+                1
+                for row in self.db.rsvps
+                if str(row.get("topic_id")).lower() == topic_key
+                and row.get("status") == "going"
+                and not row.get("waitlisted")
+                and str(row.get("user_id")).lower() != user_id
+            )
+            if others_going >= capacity:
+                keep_spot = bool(
+                    existing is not None
+                    and existing.get("status") == "going"
+                    and not existing.get("waitlisted")
+                )
+                if keep_spot:
+                    waitlisted = False
+                elif waitlist_enabled:
+                    waitlisted = True
+                else:
+                    raise ApiError("event_full", "This event is full.", 409)
+        now_iso = self.db.next_timestamp()
+        if existing is not None:
+            existing["status"] = status
+            existing["waitlisted"] = waitlisted
+            existing["updated_at"] = now_iso
+        else:
+            self.db.rsvps.append(
+                {
+                    "topic_id": str(topic.get("id")),
+                    "user_id": user_id,
+                    "status": status,
+                    "waitlisted": waitlisted,
+                    "created_at": now_iso,
+                    "updated_at": now_iso,
+                }
+            )
+        self._promote_waitlisted(topic, self.db.next_timestamp())
+        summary = self._rsvp_summary(topic_key, user_id)
+        return {
+            "topic_id": str(topic.get("id")),
+            "my_status": summary["my_status"],
+            "my_waitlisted": summary["my_waitlisted"],
+            "going_count": summary["going_count"],
+            "interested_count": summary["interested_count"],
+            "waitlisted_count": summary["waitlisted_count"],
+        }
+
+    def _rpc_clear_event_rsvp(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        self.db.rsvp_write_calls.append(
+            {"name": "clear_event_rsvp", "payload": copy.deepcopy(payload)}
+        )
+        if not topic_id:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        topic = self._visible_topic(topic_id, user_id)
+        if topic is None:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        ends_at = _parse_dt(topic.get("ends_at"))
+        now = datetime.now(timezone.utc)
+        if topic.get("status") not in ("published", "rescheduled") or (
+            ends_at is not None and ends_at <= now
+        ):
+            raise ApiError("event_closed", "This event is closed.", 409)
+        topic_key = str(topic.get("id")).lower()
+        before = len(self.db.rsvps)
+        self.db.rsvps[:] = [
+            row
+            for row in self.db.rsvps
+            if not (
+                str(row.get("topic_id")).lower() == topic_key
+                and str(row.get("user_id")).lower() == user_id
+            )
+        ]
+        if len(self.db.rsvps) < before:
+            self._promote_waitlisted(topic, self.db.next_timestamp())
+        summary = self._rsvp_summary(topic_key, user_id)
+        return {
+            "topic_id": str(topic.get("id")),
+            "my_status": None,
+            "my_waitlisted": False,
+            "going_count": summary["going_count"],
+            "interested_count": summary["interested_count"],
+            "waitlisted_count": summary["waitlisted_count"],
+        }
+
+    def _rpc_event_attendees(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        self.db.attendee_rpc_calls.append(copy.deepcopy(payload))
+        topic = self._find_topic(topic_id) if topic_id else None
+        if topic is None:
+            raise ApiError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            )
+        if not self._can_manage_event(topic, user_id):
+            raise ApiError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            )
+        topic_key = str(topic.get("id")).lower()
+        checkins_by_user = {
+            str(row.get("user_id")).lower(): row.get("checked_in_at")
+            for row in self.db.event_checkins
+            if str(row.get("topic_id")).lower() == topic_key
+        }
+        rows = []
+        for rsvp in self.db.rsvps:
+            if str(rsvp.get("topic_id")).lower() != topic_key:
+                continue
+            if rsvp.get("status") not in ("going", "interested"):
+                continue
+            profile = self.db.find_profile(rsvp.get("user_id"))
+            if profile is None:
+                continue
+            checked_in_at = checkins_by_user.get(str(rsvp.get("user_id")).lower())
+            rows.append(
+                {
+                    "user_id": profile.get("id"),
+                    "display_name": profile.get("display_name"),
+                    "avatar_url": profile.get("avatar_url"),
+                    "is_verified": bool(profile.get("is_verified", False)),
+                    "status": rsvp.get("status"),
+                    "waitlisted": bool(rsvp.get("waitlisted", False)),
+                    "checked_in": checked_in_at is not None,
+                    "checked_in_at": checked_in_at,
+                    "created_at": rsvp.get("created_at"),
+                }
+            )
+        rows.sort(
+            key=lambda row: (
+                str(row.get("created_at") or ""),
+                str(row.get("user_id") or ""),
+            )
+        )
+        return rows
+
+    def _rpc_society_follow_summaries(self, payload):
+        payload = payload or {}
+        requested = payload.get("p_society_ids") or []
+        if not isinstance(requested, list):
+            raise ApiError("bad_request", "Malformed request.", 400)
+        ids = [str(item) for item in requested if item is not None]
+        self.db.society_rpc_calls.append(
+            {"name": "society_follow_summaries", "ids": list(ids)}
+        )
+        user_id = self._current_user_id()
+        seen = set()
+        result = []
+        for society_id in ids:
+            key = society_id.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            followers = [
+                row
+                for row in self.db.society_followers
+                if str(row.get("society_id")).lower() == key
+            ]
+            result.append(
+                {
+                    "society_id": society_id,
+                    "follower_count": len(followers),
+                    "following": any(
+                        str(row.get("user_id")).lower() == user_id
+                        for row in followers
+                    ),
+                }
+            )
+        return result
+
+    def _rpc_set_society_follow(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        society_id = payload.get("p_society_id")
+        follow = payload.get("p_follow")
+        self.db.society_write_calls.append(
+            {"name": "set_society_follow", "payload": copy.deepcopy(payload)}
+        )
+        if not isinstance(follow, bool):
+            raise ApiError("validation_error", "Validation failed.", 422)
+        if not society_id:
+            raise ApiError("society_not_found", "Society not found.", 404)
+        society = None
+        for row in self.db.societies:
+            if str(row.get("id")).lower() == str(society_id).lower():
+                society = row
+                break
+        if society is None or society.get("verified_at") is None:
+            raise ApiError("society_not_found", "Society not found.", 404)
+        key = str(society.get("id")).lower()
+        existing = next(
+            (
+                row
+                for row in self.db.society_followers
+                if str(row.get("society_id")).lower() == key
+                and str(row.get("user_id")).lower() == user_id
+            ),
+            None,
+        )
+        if follow and existing is None:
+            self.db.society_followers.append(
+                {
+                    "society_id": society.get("id"),
+                    "user_id": user_id,
+                    "created_at": self.db.next_timestamp(),
+                }
+            )
+        elif not follow and existing is not None:
+            self.db.society_followers[:] = [
+                row for row in self.db.society_followers if row is not existing
+            ]
+        follower_count = sum(
+            1
+            for row in self.db.society_followers
+            if str(row.get("society_id")).lower() == key
+        )
+        return {
+            "society_id": str(society.get("id")),
+            "following": follow,
+            "follower_count": follower_count,
+        }
+
+    # ------------------------------------------------------------------
+    # Wave 2 RPCs
+    # ------------------------------------------------------------------
+
+    def _can_manage_event(self, topic, user_id):
+        if not topic or not user_id:
+            return False
+        if str(topic.get("author_id", "")).lower() == str(user_id).lower():
+            return True
+        if self._is_society_manager(user_id, topic.get("society_id")):
+            return True
+        topic_key = str(topic.get("id")).lower()
+        for cohost in self.db.event_cohosts:
+            if str(cohost.get("topic_id")).lower() == topic_key and self._is_society_manager(
+                user_id, cohost.get("society_id")
+            ):
+                return True
+        return False
+
+    def _cohost_society_ref(self, society_id):
+        society = next(
+            (
+                row
+                for row in self.db.societies
+                if str(row.get("id")).lower() == str(society_id).lower()
+            ),
+            None,
+        )
+        if society is None:
+            return None
+        return {
+            "id": society.get("id"),
+            "name": society.get("name"),
+            "slug": society.get("slug"),
+            "verified_at": society.get("verified_at"),
+        }
+
+    def _notify(self, user_id, kind, topic):
+        if not user_id or not topic:
+            return
+        key = (str(user_id).lower(), kind, str(topic.get("id")).lower())
+        for existing in self.db.notifications:
+            if (
+                str(existing.get("user_id")).lower(),
+                existing.get("kind"),
+                str(existing.get("topic_id")).lower(),
+            ) == key:
+                return
+        self.db.notifications.append(
+            {
+                "id": self.db.new_id(),
+                "user_id": user_id,
+                "kind": kind,
+                "topic_id": topic.get("id"),
+                "society_id": topic.get("society_id"),
+                "created_at": self.db.next_timestamp(),
+                "read_at": None,
+            }
+        )
+
+    def _event_follower_ids(self, topic):
+        society_ids = []
+        if topic.get("society_id"):
+            society_ids.append(str(topic.get("society_id")).lower())
+        topic_key = str(topic.get("id")).lower()
+        for cohost in self.db.event_cohosts:
+            if str(cohost.get("topic_id")).lower() == topic_key:
+                society_ids.append(str(cohost.get("society_id")).lower())
+        recipients = []
+        seen = set()
+        for follower in self.db.society_followers:
+            if str(follower.get("society_id")).lower() in society_ids:
+                uid = str(follower.get("user_id")).lower()
+                if uid not in seen:
+                    seen.add(uid)
+                    recipients.append(follower.get("user_id"))
+        return recipients
+
+    def _event_engaged_user_ids(self, topic):
+        topic_key = str(topic.get("id")).lower()
+        recipients = []
+        seen = set()
+        for save in self.db.event_saves:
+            if str(save.get("topic_id")).lower() == topic_key:
+                uid = str(save.get("user_id")).lower()
+                if uid not in seen:
+                    seen.add(uid)
+                    recipients.append(save.get("user_id"))
+        for rsvp in self.db.rsvps:
+            if (
+                str(rsvp.get("topic_id")).lower() == topic_key
+                and rsvp.get("status") in ("going", "interested")
+            ):
+                uid = str(rsvp.get("user_id")).lower()
+                if uid not in seen:
+                    seen.add(uid)
+                    recipients.append(rsvp.get("user_id"))
+        return recipients
+
+    def _fire_new_event_notifications(self, topic):
+        if topic.get("status") != "published":
+            return
+        if topic.get("society_id") is None:
+            return
+        for user_id in self._event_follower_ids(topic):
+            self._notify(user_id, "society_new_event", topic)
+
+    def _fire_lifecycle_notifications(self, topic, kind):
+        if topic.get("status") in ("draft",):
+            return
+        for user_id in self._event_engaged_user_ids(topic):
+            self._notify(user_id, kind, topic)
+
+    def _rpc_set_event_save(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        saved = payload.get("p_saved")
+        if not isinstance(saved, bool):
+            raise ApiError("validation_error", "Validation failed.", 422)
+        topic = self._find_topic(topic_id) if topic_id else None
+        if topic is None:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        topic_key = str(topic.get("id")).lower()
+        if saved and topic.get("status") == "draft":
+            raise ApiError(
+                "topic_not_saveable", "Only published events can be saved.", 409
+            )
+        existing = next(
+            (
+                row
+                for row in self.db.event_saves
+                if str(row.get("topic_id")).lower() == topic_key
+                and str(row.get("user_id")).lower() == user_id
+            ),
+            None,
+        )
+        if saved and existing is None:
+            self.db.event_saves.append(
+                {
+                    "user_id": user_id,
+                    "topic_id": topic.get("id"),
+                    "created_at": self.db.next_timestamp(),
+                }
+            )
+        elif not saved and existing is not None:
+            self.db.event_saves[:] = [
+                row for row in self.db.event_saves if row is not existing
+            ]
+        save_count = sum(
+            1
+            for row in self.db.event_saves
+            if str(row.get("topic_id")).lower() == topic_key
+        )
+        return {
+            "topic_id": str(topic.get("id")),
+            "saved": saved,
+            "save_count": save_count,
+        }
+
+    def _rpc_event_save_summaries(self, payload):
+        payload = payload or {}
+        requested = payload.get("p_topic_ids") or []
+        if not isinstance(requested, list):
+            raise ApiError("bad_request", "Malformed request.", 400)
+        user_id = self._current_user_id()
+        seen = set()
+        result = []
+        for topic_id in requested:
+            if topic_id is None:
+                continue
+            key = str(topic_id).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            rows = [
+                row
+                for row in self.db.event_saves
+                if str(row.get("topic_id")).lower() == key
+            ]
+            result.append(
+                {
+                    "topic_id": str(topic_id),
+                    "save_count": len(rows),
+                    "saved": any(
+                        str(row.get("user_id")).lower() == user_id for row in rows
+                    ),
+                }
+            )
+        return result
+
+    def _rpc_generate_event_reminders(self, payload=None):
+        user_id = self._require_rpc_user()
+        now = datetime.now(timezone.utc)
+        horizon = now + timedelta(hours=1)
+        inserted = 0
+        for topic in self.db.topics:
+            if topic.get("status") not in ("published", "rescheduled"):
+                continue
+            starts = _parse_dt(topic.get("starts_at"))
+            if starts is None or not (now < starts <= horizon):
+                continue
+            topic_key = str(topic.get("id")).lower()
+            engaged = any(
+                str(row.get("topic_id")).lower() == topic_key
+                and str(row.get("user_id")).lower() == user_id
+                for row in self.db.event_saves
+            ) or any(
+                str(row.get("topic_id")).lower() == topic_key
+                and str(row.get("user_id")).lower() == user_id
+                and row.get("status") == "going"
+                and not row.get("waitlisted")
+                for row in self.db.rsvps
+            )
+            if not engaged:
+                continue
+            before = len(self.db.notifications)
+            self._notify(user_id, "event_reminder", topic)
+            if len(self.db.notifications) > before:
+                inserted += 1
+        return inserted
+
+    def _rpc_record_topic_view(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        if not topic_id:
+            return None
+        topic = self._find_topic(topic_id)
+        if topic is None or topic.get("status") == "draft":
+            return None
+        topic["view_count"] = int(topic.get("view_count") or 0) + 1
+        return None
+
+    def _rpc_get_event_checkin_code(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        rotate = bool(payload.get("p_rotate", False))
+        topic = self._find_topic(topic_id) if topic_id else None
+        if topic is None:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        if not self._can_manage_event(topic, user_id):
+            raise ApiError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            )
+        existing = next(
+            (
+                row
+                for row in self.db.event_checkin_codes
+                if str(row.get("topic_id")).lower() == str(topic.get("id")).lower()
+            ),
+            None,
+        )
+        if not rotate:
+            return existing.get("code") if existing else None
+        code = str(int(uuid.uuid4().int % 1000000)).zfill(6)
+        while existing is not None and existing.get("code") == code:
+            code = str(int(uuid.uuid4().int % 1000000)).zfill(6)
+        if existing is None:
+            self.db.event_checkin_codes.append(
+                {
+                    "topic_id": topic.get("id"),
+                    "code": code,
+                    "created_at": self.db.next_timestamp(),
+                    "updated_at": self.db.next_timestamp(),
+                }
+            )
+        else:
+            existing["code"] = code
+            existing["updated_at"] = self.db.next_timestamp()
+        return code
+
+    def _rpc_check_in_event(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        code = payload.get("p_code")
+        topic = self._find_topic(topic_id) if topic_id else None
+        if topic is None:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        if topic.get("status") not in ("published", "rescheduled"):
+            raise ApiError("event_not_open", "This event is closed.", 409)
+        now = datetime.now(timezone.utc)
+        starts = _parse_dt(topic.get("starts_at"))
+        ends = _parse_dt(topic.get("ends_at"))
+        if starts is not None and ends is not None and not (
+            starts - timedelta(minutes=30) <= now <= ends + timedelta(hours=24)
+        ):
+            raise ApiError("checkin_closed", "Check-in is not open for this event.", 409)
+        stored = next(
+            (
+                row
+                for row in self.db.event_checkin_codes
+                if str(row.get("topic_id")).lower() == str(topic.get("id")).lower()
+            ),
+            None,
+        )
+        if stored is None or str(code) != str(stored.get("code")):
+            raise ApiError(
+                "invalid_checkin_code", "That check-in code is not correct.", 422
+            )
+        topic_key = str(topic.get("id")).lower()
+        existing = next(
+            (
+                row
+                for row in self.db.event_checkins
+                if str(row.get("topic_id")).lower() == topic_key
+                and str(row.get("user_id")).lower() == user_id
+            ),
+            None,
+        )
+        if existing is not None:
+            return {
+                "checked_in_at": existing.get("checked_in_at"),
+                "already_checked_in": True,
+            }
+        checked_in_at = self.db.next_timestamp()
+        self.db.event_checkins.append(
+            {
+                "topic_id": topic.get("id"),
+                "user_id": user_id,
+                "checked_in_at": checked_in_at,
+            }
+        )
+        return {"checked_in_at": checked_in_at, "already_checked_in": False}
+
+    def _rpc_event_checkin_summaries(self, payload):
+        payload = payload or {}
+        requested = payload.get("p_topic_ids") or []
+        if not isinstance(requested, list):
+            raise ApiError("bad_request", "Malformed request.", 400)
+        user_id = self._current_user_id()
+        seen = set()
+        result = []
+        for topic_id in requested:
+            if topic_id is None:
+                continue
+            key = str(topic_id).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            rows = [
+                row
+                for row in self.db.event_checkins
+                if str(row.get("topic_id")).lower() == key
+            ]
+            result.append(
+                {
+                    "topic_id": str(topic_id),
+                    "checkin_count": len(rows),
+                    "checked_in": any(
+                        str(row.get("user_id")).lower() == user_id for row in rows
+                    ),
+                }
+            )
+        return result
+
+    def _rpc_set_event_feedback(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        rating = payload.get("p_rating")
+        comment = payload.get("p_comment")
+        topic = self._find_topic(topic_id) if topic_id else None
+        if topic is None:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        if topic.get("status") == "draft" and not self._can_manage_event(
+            topic, user_id
+        ):
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        if not isinstance(rating, int) or isinstance(rating, bool) or not 1 <= rating <= 5:
+            raise ApiError("validation_error", "Validation failed.", 422)
+        if comment is not None and len(str(comment)) > 500:
+            raise ApiError("validation_error", "Validation failed.", 422)
+        now = datetime.now(timezone.utc)
+        ends = _parse_dt(topic.get("ends_at"))
+        if ends is None or now < ends:
+            raise ApiError("event_not_ended", "Feedback opens after the event ends.", 409)
+        topic_key = str(topic.get("id")).lower()
+        checked_in = any(
+            str(row.get("topic_id")).lower() == topic_key
+            and str(row.get("user_id")).lower() == user_id
+            for row in self.db.event_checkins
+        )
+        if not checked_in:
+            raise ApiError(
+                "not_checked_in",
+                "Only checked-in attendees can leave feedback.",
+                403,
+            )
+        existing = next(
+            (
+                row
+                for row in self.db.event_feedback
+                if str(row.get("topic_id")).lower() == topic_key
+                and str(row.get("user_id")).lower() == user_id
+            ),
+            None,
+        )
+        now_iso = self.db.next_timestamp()
+        if existing is None:
+            existing = {
+                "topic_id": topic.get("id"),
+                "user_id": user_id,
+                "rating": rating,
+                "comment": comment,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+            }
+            self.db.event_feedback.append(existing)
+        else:
+            existing["rating"] = rating
+            existing["comment"] = comment
+            existing["updated_at"] = now_iso
+        rows = [
+            row
+            for row in self.db.event_feedback
+            if str(row.get("topic_id")).lower() == topic_key
+        ]
+        average = sum(int(row.get("rating") or 0) for row in rows) / len(rows)
+        return {
+            "topic_id": str(topic.get("id")),
+            "rating": rating,
+            "comment": comment,
+            "created_at": existing.get("created_at"),
+            "updated_at": existing.get("updated_at"),
+            "rating_count": len(rows),
+            "rating_average": average,
+        }
+
+    def _rpc_event_feedback_summaries(self, payload):
+        payload = payload or {}
+        requested = payload.get("p_topic_ids") or []
+        if not isinstance(requested, list):
+            raise ApiError("bad_request", "Malformed request.", 400)
+        user_id = self._current_user_id()
+        seen = set()
+        result = []
+        for topic_id in requested:
+            if topic_id is None:
+                continue
+            key = str(topic_id).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            rows = [
+                row
+                for row in self.db.event_feedback
+                if str(row.get("topic_id")).lower() == key
+            ]
+            mine = next(
+                (
+                    row
+                    for row in rows
+                    if str(row.get("user_id")).lower() == user_id
+                ),
+                None,
+            )
+            result.append(
+                {
+                    "topic_id": str(topic_id),
+                    "rating_count": len(rows),
+                    "rating_average": (
+                        sum(int(row.get("rating") or 0) for row in rows) / len(rows)
+                        if rows
+                        else None
+                    ),
+                    "my_rating": mine.get("rating") if mine else None,
+                    "my_comment": mine.get("comment") if mine else None,
+                    "my_updated_at": mine.get("updated_at") if mine else None,
+                }
+            )
+        return result
+
+    def _rpc_event_feedback_list(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        topic_id = payload.get("p_topic_id")
+        topic = self._find_topic(topic_id) if topic_id else None
+        if topic is None:
+            raise ApiError("topic_not_found", "Topic not found.", 404)
+        if not self._can_manage_event(topic, user_id):
+            raise ApiError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            )
+        topic_key = str(topic.get("id")).lower()
+        result = []
+        for row in self.db.event_feedback:
+            if str(row.get("topic_id")).lower() != topic_key:
+                continue
+            profile = self.db.find_profile(row.get("user_id")) or {}
+            result.append(
+                {
+                    "user_id": row.get("user_id"),
+                    "display_name": profile.get("display_name"),
+                    "avatar_url": profile.get("avatar_url"),
+                    "is_verified": bool(profile.get("is_verified", False)),
+                    "rating": row.get("rating"),
+                    "comment": row.get("comment"),
+                    "created_at": row.get("created_at"),
+                    "updated_at": row.get("updated_at"),
+                }
+            )
+        result.sort(key=lambda row: str(row.get("created_at") or ""))
+        return result
+
+    def _rpc_society_analytics(self, payload):
+        payload = payload or {}
+        user_id = self._require_rpc_user()
+        society_id = payload.get("p_society_id")
+        society = next(
+            (
+                row
+                for row in self.db.societies
+                if str(row.get("id")).lower() == str(society_id).lower()
+            ),
+            None,
+        )
+        if society is None:
+            raise ApiError("society_not_found", "Society not found.", 404)
+        if not self._is_society_manager(user_id, society.get("id")):
+            raise ApiError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            )
+        society_key = str(society.get("id")).lower()
+        cohost_topic_keys = {
+            str(row.get("topic_id")).lower()
+            for row in self.db.event_cohosts
+            if str(row.get("society_id")).lower() == society_key
+        }
+        topics = [
+            topic
+            for topic in self.db.topics
+            if str(topic.get("society_id") or "").lower() == society_key
+            or str(topic.get("id")).lower() in cohost_topic_keys
+        ]
+        topics.sort(key=lambda row: str(row.get("starts_at") or ""), reverse=True)
+        now = datetime.now(timezone.utc)
+
+        def event_stats(topic):
+            key = str(topic.get("id")).lower()
+            saves = sum(
+                1
+                for row in self.db.event_saves
+                if str(row.get("topic_id")).lower() == key
+            )
+            rsvps = [
+                row
+                for row in self.db.rsvps
+                if str(row.get("topic_id")).lower() == key
+            ]
+            going = sum(
+                1
+                for row in rsvps
+                if row.get("status") == "going" and not row.get("waitlisted")
+            )
+            interested = sum(
+                1 for row in rsvps if row.get("status") == "interested"
+            )
+            waitlisted = sum(
+                1
+                for row in rsvps
+                if row.get("status") == "going" and row.get("waitlisted")
+            )
+            checkins = sum(
+                1
+                for row in self.db.event_checkins
+                if str(row.get("topic_id")).lower() == key
+            )
+            feedback = [
+                int(row.get("rating") or 0)
+                for row in self.db.event_feedback
+                if str(row.get("topic_id")).lower() == key
+            ]
+            ends = _parse_dt(topic.get("ends_at"))
+            return {
+                "id": str(topic.get("id")),
+                "event_name": topic.get("event_name"),
+                "starts_at": topic.get("starts_at"),
+                "ends_at": topic.get("ends_at"),
+                "status": topic.get("status"),
+                "view_count": int(topic.get("view_count") or 0),
+                "save_count": saves,
+                "going_count": going,
+                "interested_count": interested,
+                "waitlisted_count": waitlisted,
+                "checkin_count": checkins,
+                "attendance_rate": (checkins / going) if going > 0 else None,
+                "average_rating": (sum(feedback) / len(feedback)) if feedback else None,
+                "rating_count": len(feedback),
+                "_ended": ends is not None and ends <= now,
+            }
+
+        stats = [event_stats(topic) for topic in topics]
+        upcoming = sum(
+            1
+            for row, topic in zip(stats, topics)
+            if topic.get("status") in ("published", "rescheduled")
+            and _parse_dt(topic.get("ends_at")) is not None
+            and _parse_dt(topic.get("ends_at")) > now
+        )
+        past = sum(
+            1
+            for row, topic in zip(stats, topics)
+            if topic.get("status") != "draft"
+            and (
+                (_parse_dt(topic.get("ends_at")) is not None and _parse_dt(topic.get("ends_at")) <= now)
+                or topic.get("status") in ("cancelled", "completed")
+            )
+        )
+        total_going = sum(row["going_count"] for row in stats)
+        total_checkins = sum(row["checkin_count"] for row in stats)
+        all_ratings = [
+            int(row.get("rating") or 0)
+            for row in self.db.event_feedback
+            if str(row.get("topic_id")).lower()
+            in {str(topic.get("id")).lower() for topic in topics}
+        ]
+        followers = [
+            row
+            for row in self.db.society_followers
+            if str(row.get("society_id")).lower() == society_key
+        ]
+        cutoff = now - timedelta(days=30)
+        recent_followers = 0
+        for row in followers:
+            created = _parse_dt(row.get("created_at"))
+            if created is not None and created >= cutoff:
+                recent_followers += 1
+        events_json = []
+        for row in stats:
+            item = dict(row)
+            item.pop("_ended", None)
+            events_json.append(item)
+        return {
+            "society_id": str(society.get("id")),
+            "followers_total": len(followers),
+            "followers_last_30_days": recent_followers,
+            "events_total": len(stats),
+            "events_upcoming": upcoming,
+            "events_past": past,
+            "view_count": sum(row["view_count"] for row in stats),
+            "save_count": sum(row["save_count"] for row in stats),
+            "going_count": total_going,
+            "interested_count": sum(row["interested_count"] for row in stats),
+            "checkin_count": total_checkins,
+            "attendance_rate": (
+                total_checkins / total_going if total_going > 0 else None
+            ),
+            "average_rating": (
+                sum(all_ratings) / len(all_ratings) if all_ratings else None
+            ),
+            "rating_count": len(all_ratings),
+            "events": events_json,
+        }
+
     def _embed(self, table, row, select):
         if not select:
             return row
@@ -730,6 +2035,19 @@ class FakeClient:
                     if str(comment["topic_id"]) == str(row.get("id"))
                 )
                 row["comments"] = [{"count": count}]
+            if "society_ref:societies" in select:
+                ref = None
+                if row.get("society_id") is not None:
+                    for society in self.db.societies:
+                        if str(society.get("id")).lower() == str(
+                            row.get("society_id")
+                        ).lower():
+                            ref = {
+                                key: society.get(key)
+                                for key in ("id", "name", "slug", "verified_at")
+                            }
+                            break
+                row["society_ref"] = ref
         elif table == "forum_comments" and "author:profiles" in select:
             profile = self.db.find_profile(row.get("author_id"))
             row["author"] = (
@@ -740,6 +2058,8 @@ class FakeClient:
                 if profile
                 else None
             )
+        elif table == "event_cohosts" and "society:societies" in select:
+            row["society"] = self._cohost_society_ref(row.get("society_id"))
         return row
 
     def get(self, path, params=None, headers=None, with_headers=False):
@@ -747,30 +2067,69 @@ class FakeClient:
         store = _store(self.db, table)
         params = params or {}
         rows = _filter_rows(store, params)
+        service = self._is_service()
+        my_id = self._current_user_id()
         if table == "forum_reactions":
             # RLS: direct SELECT returns only the caller's own rows.
-            my_id = self._current_user_id()
             rows = [
                 row
                 for row in rows
                 if str(row.get("user_id", "")).lower() == my_id
             ]
-        if table == "location_requests":
-            my_id = self._current_user_id()
+        elif table == "forum_topics" and not service:
             rows = [
                 row
                 for row in rows
-                if str(row.get("requester_id", "")).lower() == my_id
-                or str(row.get("target_id", "")).lower() == my_id
+                if row.get("status") != "draft"
+                or str(row.get("author_id", "")).lower() == my_id
+                or self._is_society_manager(my_id, row.get("society_id"))
             ]
-        if table == "location_shared_locations":
-            my_id = self._current_user_id()
+        elif table in (
+            "society_members",
+            "society_claims",
+            "society_followers",
+            "forum_event_rsvps",
+            "event_saves",
+            "notifications",
+            "event_checkins",
+            "event_feedback",
+            "location_requests",
+            "location_shared_locations",
+        ) and not service:
+            if table == "location_requests":
+                rows = [
+                    row
+                    for row in rows
+                    if str(row.get("requester_id", "")).lower() == my_id
+                    or str(row.get("target_id", "")).lower() == my_id
+                ]
+            elif table == "location_shared_locations":
+                rows = [
+                    row
+                    for row in rows
+                    if str(row.get("requester_id", "")).lower() == my_id
+                    or str(row.get("target_id", "")).lower() == my_id
+                ]
+            else:
+                rows = [
+                    row
+                    for row in rows
+                    if str(row.get("user_id", "")).lower() == my_id
+                ]
+        elif table == "event_checkin_codes" and not service:
             rows = [
                 row
                 for row in rows
-                if str(row.get("requester_id", "")).lower() == my_id
-                or str(row.get("target_id", "")).lower() == my_id
+                if self._can_manage_event(
+                    self._find_topic(row.get("topic_id")), my_id
+                )
             ]
+        elif table == "admin_audit_log" and not service:
+            raise ApiError(
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            )
         if table == "profiles":
             self.db.profile_gets.append(copy.deepcopy(params))
         rows = _sort_rows(rows, params.get("order"))
@@ -814,6 +2173,28 @@ class FakeClient:
             return self._rpc_admin_update_profile(payload)
         if _table(path) == "rpc/forum_reaction_summaries":
             return self._rpc_reaction_summaries(payload)
+        rpc_path = _table(path)
+        rpc_handlers = {
+            "rpc/forum_event_rsvp_summaries": self._rpc_forum_event_rsvp_summaries,
+            "rpc/set_event_rsvp": self._rpc_set_event_rsvp,
+            "rpc/clear_event_rsvp": self._rpc_clear_event_rsvp,
+            "rpc/event_attendees": self._rpc_event_attendees,
+            "rpc/society_follow_summaries": self._rpc_society_follow_summaries,
+            "rpc/set_society_follow": self._rpc_set_society_follow,
+            "rpc/event_save_summaries": self._rpc_event_save_summaries,
+            "rpc/set_event_save": self._rpc_set_event_save,
+            "rpc/generate_event_reminders": self._rpc_generate_event_reminders,
+            "rpc/record_topic_view": self._rpc_record_topic_view,
+            "rpc/get_event_checkin_code": self._rpc_get_event_checkin_code,
+            "rpc/check_in_event": self._rpc_check_in_event,
+            "rpc/event_checkin_summaries": self._rpc_event_checkin_summaries,
+            "rpc/set_event_feedback": self._rpc_set_event_feedback,
+            "rpc/event_feedback_summaries": self._rpc_event_feedback_summaries,
+            "rpc/event_feedback_list": self._rpc_event_feedback_list,
+            "rpc/society_analytics": self._rpc_society_analytics,
+        }
+        if rpc_path in rpc_handlers:
+            return rpc_handlers[rpc_path](payload)
         if _table(path) == "rpc/approve_location_request":
             payload = payload or {}
             request_id = str(payload.get("p_request_id"))
@@ -863,6 +2244,8 @@ class FakeClient:
         payload = copy.deepcopy(payload or {})
         prefer = str(_header(headers, "Prefer") or "")
         representations = "return=representation" in prefer
+        service = self._is_service()
+        my_id = self._current_user_id()
 
         if table == "location_requests":
             my_id = self._current_user_id()
@@ -891,21 +2274,224 @@ class FakeClient:
             return [copy.deepcopy(row)] if representations else None
 
         if table == "forum_topics":
+            payloads = payload if isinstance(payload, list) else [payload]
+            created_rows = []
+            for item in payloads:
+                if not isinstance(item, dict):
+                    raise ApiError(
+                        "validation_error", "Validation failed.", 422
+                    )
+                if not service:
+                    if str(item.get("author_id", "")).lower() != my_id:
+                        raise ApiError(
+                            "forbidden",
+                            "You do not have permission to perform this action.",
+                            403,
+                        )
+                    if item.get("status", "published") not in ("draft", "published"):
+                        raise ApiError(
+                            "forbidden",
+                            "You do not have permission to perform this action.",
+                            403,
+                        )
+                    starts = _parse_dt(item.get("starts_at"))
+                    ends = _parse_dt(item.get("ends_at"))
+                    now = datetime.now(timezone.utc)
+                    if starts is None or ends is None or ends <= starts or ends <= now:
+                        raise ApiError(
+                            "forbidden",
+                            "You do not have permission to perform this action.",
+                            403,
+                        )
+                    if item.get("society_id"):
+                        if not self._is_society_manager(
+                            my_id, item.get("society_id")
+                        ):
+                            raise ApiError(
+                                "forbidden",
+                                "You do not have permission to perform this action.",
+                                403,
+                            )
+                    else:
+                        profile = self.db.find_profile(my_id)
+                        if profile is None or not profile.get("is_verified"):
+                            raise ApiError(
+                                "forbidden",
+                                "You do not have permission to perform this action.",
+                                403,
+                            )
+                row = {
+                    "id": self.db.new_id(),
+                    "author_id": item.get("author_id"),
+                    "event_name": item.get("event_name"),
+                    "description": item.get("description"),
+                    "host": item.get("host"),
+                    "society": item.get("society"),
+                    "society_id": item.get("society_id"),
+                    "location_name": item.get("location_name"),
+                    "location_lat": item.get("location_lat"),
+                    "location_lng": item.get("location_lng"),
+                    "location_place_id": item.get("location_place_id"),
+                    "starts_at": item.get("starts_at"),
+                    "ends_at": item.get("ends_at"),
+                    "all_day": bool(item.get("all_day", False)),
+                    "timezone": item.get("timezone") or "Asia/Kolkata",
+                    "status": item.get("status") or "published",
+                    "cancelled_reason": item.get("cancelled_reason"),
+                    "rescheduled_from": item.get("rescheduled_from"),
+                    "pinned_update": item.get("pinned_update"),
+                    "capacity": item.get("capacity"),
+                    "waitlist_enabled": bool(item.get("waitlist_enabled", False)),
+                    "view_count": 0,
+                    "series_id": item.get("series_id"),
+                    "series_index": int(item.get("series_index") or 0),
+                    "created_at": self.db.next_timestamp(),
+                    "updated_at": self.db.next_timestamp(),
+                }
+                self.db.topics.append(row)
+                self._fire_new_event_notifications(row)
+                created_rows.append(row)
+            if representations:
+                return [copy.deepcopy(row) for row in created_rows]
+            return None
+
+        if table == "societies":
+            if not service:
+                raise ApiError(
+                    "forbidden",
+                    "You do not have permission to perform this action.",
+                    403,
+                )
+            for existing in self.db.societies:
+                if existing.get("slug") == payload.get("slug"):
+                    raise ApiError("conflict", "Resource already exists.", 409)
             row = {
                 "id": self.db.new_id(),
-                "author_id": payload.get("author_id"),
-                "event_name": payload.get("event_name"),
+                "name": payload.get("name"),
+                "slug": payload.get("slug"),
                 "description": payload.get("description"),
-                "host": payload.get("host"),
-                "society": payload.get("society"),
-                "location_name": payload.get("location_name"),
-                "location_lat": payload.get("location_lat"),
-                "location_lng": payload.get("location_lng"),
-                "location_place_id": payload.get("location_place_id"),
-                "created_at": self.db.next_timestamp(),
-                "updated_at": self.db.next_timestamp(),
+                "logo_url": payload.get("logo_url"),
+                "contact_email": payload.get("contact_email"),
+                "website_url": payload.get("website_url"),
+                "instagram_url": payload.get("instagram_url"),
+                "linkedin_url": payload.get("linkedin_url"),
+                "verified_at": payload.get("verified_at"),
+                "created_by": payload.get("created_by"),
+                "created_at": payload.get("created_at") or self.db.next_timestamp(),
+                "updated_at": payload.get("updated_at") or self.db.next_timestamp(),
             }
-            self.db.topics.append(row)
+            self.db.societies.append(row)
+            return [copy.deepcopy(row)] if representations else None
+
+        if table == "society_claims":
+            if not service:
+                if str(payload.get("user_id", "")).lower() != my_id:
+                    raise ApiError(
+                        "forbidden",
+                        "You do not have permission to perform this action.",
+                        403,
+                    )
+                payload["status"] = "pending"
+            for existing in self.db.society_claims:
+                if (
+                    existing.get("status") == "pending"
+                    and payload.get("status") == "pending"
+                    and str(existing.get("society_id")).lower()
+                    == str(payload.get("society_id")).lower()
+                    and str(existing.get("user_id")).lower()
+                    == str(payload.get("user_id")).lower()
+                ):
+                    raise ApiError("conflict", "Resource already exists.", 409)
+            row = {
+                "id": self.db.new_id(),
+                "society_id": payload.get("society_id"),
+                "user_id": payload.get("user_id"),
+                "message": payload.get("message"),
+                "status": payload.get("status") or "pending",
+                "created_at": payload.get("created_at") or self.db.next_timestamp(),
+                "reviewed_at": payload.get("reviewed_at"),
+                "reviewed_by": payload.get("reviewed_by"),
+            }
+            self.db.society_claims.append(row)
+            return [copy.deepcopy(row)] if representations else None
+
+        if table == "society_members":
+            if not service:
+                raise ApiError(
+                    "forbidden",
+                    "You do not have permission to perform this action.",
+                    403,
+                )
+            for existing in self.db.society_members:
+                if (
+                    str(existing.get("society_id")).lower()
+                    == str(payload.get("society_id")).lower()
+                    and str(existing.get("user_id")).lower()
+                    == str(payload.get("user_id")).lower()
+                ):
+                    raise ApiError("conflict", "Resource already exists.", 409)
+            row = {
+                "society_id": payload.get("society_id"),
+                "user_id": payload.get("user_id"),
+                "role": payload.get("role"),
+                "created_at": payload.get("created_at") or self.db.next_timestamp(),
+            }
+            self.db.society_members.append(row)
+            return [copy.deepcopy(row)] if representations else None
+
+        if table == "society_followers":
+            if not service:
+                raise ApiError(
+                    "forbidden",
+                    "You do not have permission to perform this action.",
+                    403,
+                )
+            row = {
+                "society_id": payload.get("society_id"),
+                "user_id": payload.get("user_id"),
+                "created_at": payload.get("created_at") or self.db.next_timestamp(),
+            }
+            self.db.society_followers.append(row)
+            return [copy.deepcopy(row)] if representations else None
+
+        if table == "forum_event_rsvps":
+            if not service:
+                raise ApiError(
+                    "forbidden",
+                    "You do not have permission to perform this action.",
+                    403,
+                )
+            row = {
+                "topic_id": payload.get("topic_id"),
+                "user_id": payload.get("user_id"),
+                "status": payload.get("status"),
+                "waitlisted": bool(payload.get("waitlisted", False)),
+                "created_at": payload.get("created_at") or self.db.next_timestamp(),
+                "updated_at": payload.get("updated_at") or self.db.next_timestamp(),
+            }
+            self.db.rsvps.append(row)
+            return [copy.deepcopy(row)] if representations else None
+
+        if table == "admin_audit_log":
+            if not service:
+                raise ApiError(
+                    "forbidden",
+                    "You do not have permission to perform this action.",
+                    403,
+                )
+            next_id = max(
+                [int(row.get("id") or 0) for row in self.db.admin_audit_log]
+                or [0]
+            ) + 1
+            row = {
+                "id": next_id,
+                "admin_id": payload.get("admin_id"),
+                "target_user_id": payload.get("target_user_id"),
+                "action": payload.get("action"),
+                "details": copy.deepcopy(payload.get("details") or {}),
+                "created_at": payload.get("created_at") or self.db.next_timestamp(),
+            }
+            self.db.admin_audit_log.append(row)
             return [copy.deepcopy(row)] if representations else None
 
         if table == "forum_comments":
@@ -945,6 +2531,71 @@ class FakeClient:
             self.db.reactions.append(row)
             return [copy.deepcopy(row)] if representations else None
 
+        if table == "event_cohosts":
+            topic = self._find_topic(payload.get("topic_id"))
+            if topic is None:
+                raise ApiError("topic_not_found", "Topic not found.", 404)
+            if not service and not self._is_society_manager(
+                my_id, topic.get("society_id")
+            ):
+                raise ApiError(
+                    "forbidden",
+                    "You do not have permission to perform this action.",
+                    403,
+                )
+            target_id = str(payload.get("society_id")).lower()
+            if topic.get("society_id") is None:
+                raise ApiError(
+                    "cohost_invalid", "This society cannot be added as a co-host.", 409
+                )
+            if target_id == str(topic.get("society_id")).lower():
+                raise ApiError(
+                    "cohost_invalid", "This society cannot be added as a co-host.", 409
+                )
+            existing = [
+                row
+                for row in self.db.event_cohosts
+                if str(row.get("topic_id")).lower() == str(topic.get("id")).lower()
+            ]
+            if any(str(row.get("society_id")).lower() == target_id for row in existing):
+                raise ApiError(
+                    "cohost_invalid", "This society cannot be added as a co-host.", 409
+                )
+            if len(existing) >= 5:
+                raise ApiError(
+                    "cohost_invalid", "This society cannot be added as a co-host.", 409
+                )
+            row = {
+                "topic_id": topic.get("id"),
+                "society_id": payload.get("society_id"),
+                "added_by": payload.get("added_by") or my_id,
+                "created_at": self.db.next_timestamp(),
+            }
+            self.db.event_cohosts.append(row)
+            return [copy.deepcopy(row)] if representations else None
+
+        if table == "event_media":
+            topic = self._find_topic(payload.get("topic_id"))
+            if topic is None:
+                raise ApiError("topic_not_found", "Topic not found.", 404)
+            if not service and not self._can_manage_event(topic, my_id):
+                raise ApiError(
+                    "forbidden",
+                    "You do not have permission to perform this action.",
+                    403,
+                )
+            row = {
+                "id": self.db.new_id(),
+                "topic_id": topic.get("id"),
+                "storage_path": payload.get("storage_path"),
+                "is_cover": bool(payload.get("is_cover", False)),
+                "position": int(payload.get("position") or 0),
+                "created_by": payload.get("created_by") or my_id,
+                "created_at": self.db.next_timestamp(),
+            }
+            self.db.event_media.append(row)
+            return [copy.deepcopy(row)] if representations else None
+
         raise ApiError("not_found", "Resource not found.", 404)
 
     def patch(self, path, payload=None, params=None, headers=None):
@@ -953,20 +2604,88 @@ class FakeClient:
         if table == "profiles":
             self.db.profile_patch_payloads.append(copy.deepcopy(payload or {}))
         rows = _filter_rows(store, params)
+        service = self._is_service()
+        my_id = self._current_user_id()
         updated = []
+        now = datetime.now(timezone.utc)
         for row in rows:
-            if table == "location_requests":
-                my_id = self._current_user_id()
-                if (
-                    str(row.get("target_id", "")).lower() != my_id
-                    or row.get("status") != "pending"
+            previous = copy.deepcopy(row)
+            if not service:
+                if table == "forum_topics":
+                    if not self._can_manage_event(row, my_id):
+                        continue
+                    candidate = {**row, **copy.deepcopy(payload or {})}
+                    if not self._can_manage_event(candidate, my_id):
+                        continue
+                    ends = _parse_dt(candidate.get("ends_at"))
+                    if (
+                        candidate.get("status") not in ("cancelled", "completed")
+                        and (ends is None or ends <= now)
+                    ):
+                        continue
+                elif table == "event_media":
+                    topic = self._find_topic(row.get("topic_id"))
+                    if not self._can_manage_event(topic, my_id):
+                        continue
+                elif table == "notifications":
+                    if str(row.get("user_id", "")).lower() != my_id:
+                        continue
+                    if set((payload or {}).keys()) - {"read_at"}:
+                        continue
+                elif table == "location_requests":
+                    if (
+                        str(row.get("target_id", "")).lower() != my_id
+                        or row.get("status") != "pending"
+                    ):
+                        continue
+                elif table in (
+                    "societies",
+                    "society_members",
+                    "society_claims",
+                    "society_followers",
+                    "forum_event_rsvps",
+                    "event_saves",
+                    "event_cohosts",
+                    "event_checkin_codes",
+                    "event_checkins",
+                    "event_feedback",
+                    "admin_audit_log",
                 ):
                     continue
             row.update(copy.deepcopy(payload or {}))
-            if table == "profiles":
+            if table in (
+                "profiles",
+                "forum_topics",
+                "societies",
+                "forum_event_rsvps",
+            ):
                 # Emulates the database updated_at trigger.
                 row["updated_at"] = self.db.next_timestamp()
-            if table == "location_requests" and payload.get("status") in ("approved", "denied"):
+            if table == "forum_topics":
+                old_start = _parse_dt(previous.get("starts_at"))
+                new_start = _parse_dt(row.get("starts_at"))
+                old_status = previous.get("status")
+                new_status = row.get("status")
+                schedule_changed = old_start != new_start
+                status_changed = old_status != new_status
+                if (
+                    schedule_changed
+                    and old_status in ("published", "rescheduled")
+                    and new_status in ("published", "rescheduled")
+                ):
+                    self._fire_lifecycle_notifications(row, "event_rescheduled")
+                if status_changed and new_status == "cancelled":
+                    self._fire_lifecycle_notifications(row, "event_cancelled")
+                if (
+                    status_changed
+                    and new_status == "published"
+                    and old_status != "published"
+                ):
+                    self._fire_new_event_notifications(row)
+            if table == "location_requests" and (payload or {}).get("status") in (
+                "approved",
+                "denied",
+            ):
                 row["responded_at"] = self.db.next_timestamp()
             updated.append(copy.deepcopy(row))
         prefer = str(_header(headers, "Prefer") or "")
@@ -978,14 +2697,51 @@ class FakeClient:
         table = _table(path)
         store = _store(self.db, table)
         matched = _filter_rows(store, params)
+        service = self._is_service()
+        my_id = self._current_user_id()
         if table == "forum_reactions":
             # RLS: callers can only delete their own reaction rows.
-            my_id = self._current_user_id()
             matched = [
                 row
                 for row in matched
                 if str(row.get("user_id", "")).lower() == my_id
             ]
+        elif table == "forum_topics" and not service:
+            matched = [
+                row
+                for row in matched
+                if str(row.get("author_id", "")).lower() == my_id
+            ]
+        elif table == "event_media" and not service:
+            matched = [
+                row
+                for row in matched
+                if self._can_manage_event(
+                    self._find_topic(row.get("topic_id")), my_id
+                )
+            ]
+        elif table == "event_cohosts" and not service:
+            matched = [
+                row
+                for row in matched
+                if (
+                    (topic := self._find_topic(row.get("topic_id"))) is not None
+                    and self._is_society_manager(my_id, topic.get("society_id"))
+                )
+            ]
+        elif table in (
+            "societies",
+            "society_members",
+            "society_claims",
+            "society_followers",
+            "event_saves",
+            "notifications",
+            "event_checkin_codes",
+            "event_checkins",
+            "event_feedback",
+            "admin_audit_log",
+        ) and not service:
+            matched = []
         matched_ids = {id(row) for row in matched}
         store[:] = [row for row in store if id(row) not in matched_ids]
 
@@ -1001,8 +2757,89 @@ class FakeClient:
                 for reaction in self.db.reactions
                 if str(reaction.get("topic_id")) not in removed_topic_ids
             ]
+            self.db.rsvps[:] = [
+                rsvp
+                for rsvp in self.db.rsvps
+                if str(rsvp.get("topic_id")) not in removed_topic_ids
+            ]
+            self.db.event_saves[:] = [
+                save
+                for save in self.db.event_saves
+                if str(save.get("topic_id")) not in removed_topic_ids
+            ]
+            self.db.notifications[:] = [
+                item
+                for item in self.db.notifications
+                if str(item.get("topic_id")) not in removed_topic_ids
+            ]
+            self.db.event_media[:] = [
+                item
+                for item in self.db.event_media
+                if str(item.get("topic_id")) not in removed_topic_ids
+            ]
+            self.db.event_cohosts[:] = [
+                item
+                for item in self.db.event_cohosts
+                if str(item.get("topic_id")) not in removed_topic_ids
+            ]
+            self.db.event_checkin_codes[:] = [
+                item
+                for item in self.db.event_checkin_codes
+                if str(item.get("topic_id")) not in removed_topic_ids
+            ]
+            self.db.event_checkins[:] = [
+                item
+                for item in self.db.event_checkins
+                if str(item.get("topic_id")) not in removed_topic_ids
+            ]
+            self.db.event_feedback[:] = [
+                item
+                for item in self.db.event_feedback
+                if str(item.get("topic_id")) not in removed_topic_ids
+            ]
 
         prefer = str(_header(headers, "Prefer") or "")
         if "return=representation" in prefer:
             return [copy.deepcopy(row) for row in matched]
         return None
+
+
+class FakeStorageClient:
+    """In-memory stand-in for app.storage.StorageClient (no network)."""
+
+    def __init__(self, db: FakeDB, secret_key: str = ADMIN_SECRET_KEY):
+        self.db = db
+        self.secret_key = secret_key
+        self.db.storage_tokens.append(secret_key)
+
+    def close(self):
+        pass
+
+    def upload(self, bucket, path, data, content_type):
+        if self.db.simulate_storage_failure:
+            raise ApiError("internal_error", "An unexpected error occurred.", 500)
+        self.db.storage_uploads.append(
+            {
+                "bucket": bucket,
+                "path": path,
+                "size": len(data),
+                "content_type": content_type,
+                "data": data,
+            }
+        )
+
+    def remove(self, bucket, paths):
+        for path in paths or []:
+            if path is not None:
+                self.db.storage_removed.append({"bucket": bucket, "path": path})
+        return True
+
+    def sign_urls(self, bucket, paths, expires_in=3600):
+        if self.db.simulate_signed_url_failure:
+            return {}
+        signed = {}
+        for path in paths or []:
+            if not isinstance(path, str) or not path:
+                continue
+            signed[path] = f"https://storage.test/{bucket}/{path}?token=signed"
+        return signed

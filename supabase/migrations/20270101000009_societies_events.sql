@@ -73,20 +73,25 @@ create table if not exists public.societies (
   updated_at timestamptz not null default now(),
   constraint societies_slug_key unique (slug)
 );
+
 create index if not exists societies_verified_at_idx
   on public.societies (verified_at);
+
 drop trigger if exists societies_set_updated_at on public.societies;
 create trigger societies_set_updated_at
   before update on public.societies
   for each row
   execute function public.touch_updated_at();
+
 alter table public.societies enable row level security;
+
 drop policy if exists societies_select_authenticated on public.societies;
 create policy societies_select_authenticated
   on public.societies
   for select
   to authenticated
   using (true);
+
 drop policy if exists societies_require_allowed_identity on public.societies;
 create policy societies_require_allowed_identity
   on public.societies
@@ -95,9 +100,11 @@ create policy societies_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 revoke all on table public.societies from public, anon, authenticated;
 grant select on table public.societies to authenticated;
 grant all on table public.societies to service_role;
+
 -- ===========================================================================
 -- 2. public.society_members
 -- ===========================================================================
@@ -112,9 +119,12 @@ create table if not exists public.society_members (
   created_at timestamptz not null default now(),
   constraint society_members_pkey primary key (society_id, user_id)
 );
+
 create index if not exists society_members_user_id_idx
   on public.society_members (user_id);
+
 alter table public.society_members enable row level security;
+
 drop policy if exists society_members_select_authenticated on public.society_members;
 drop policy if exists society_members_select_own on public.society_members;
 create policy society_members_select_own
@@ -122,6 +132,7 @@ create policy society_members_select_own
   for select
   to authenticated
   using (user_id = (select auth.uid()));
+
 drop policy if exists society_members_require_allowed_identity on public.society_members;
 create policy society_members_require_allowed_identity
   on public.society_members
@@ -130,9 +141,11 @@ create policy society_members_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 revoke all on table public.society_members from public, anon, authenticated;
 grant select on table public.society_members to authenticated;
 grant all on table public.society_members to service_role;
+
 -- ===========================================================================
 -- 3. public.society_claims
 -- ===========================================================================
@@ -153,9 +166,11 @@ create table if not exists public.society_claims (
   reviewed_by uuid
     references public.profiles (id) on delete set null
 );
+
 create unique index if not exists society_claims_pending_unique
   on public.society_claims (society_id, user_id)
   where status = 'pending';
+
 create index if not exists society_claims_society_id_idx
   on public.society_claims (society_id);
 create index if not exists society_claims_user_id_idx
@@ -164,13 +179,16 @@ create index if not exists society_claims_status_idx
   on public.society_claims (status);
 create index if not exists society_claims_reviewed_by_idx
   on public.society_claims (reviewed_by);
+
 alter table public.society_claims enable row level security;
+
 drop policy if exists society_claims_select_own on public.society_claims;
 create policy society_claims_select_own
   on public.society_claims
   for select
   to authenticated
   using (user_id = (select auth.uid()));
+
 drop policy if exists society_claims_insert_own on public.society_claims;
 create policy society_claims_insert_own
   on public.society_claims
@@ -182,6 +200,7 @@ create policy society_claims_insert_own
     and reviewed_at is null
     and reviewed_by is null
   );
+
 drop policy if exists society_claims_require_allowed_identity on public.society_claims;
 create policy society_claims_require_allowed_identity
   on public.society_claims
@@ -190,6 +209,7 @@ create policy society_claims_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 revoke all on table public.society_claims from public, anon, authenticated;
 grant select on table public.society_claims to authenticated;
 -- Column-level INSERT so the database fills id/created_at defaults and a
@@ -197,6 +217,7 @@ grant select on table public.society_claims to authenticated;
 grant insert (society_id, user_id, message, status)
   on table public.society_claims to authenticated;
 grant all on table public.society_claims to service_role;
+
 -- ===========================================================================
 -- 4. public.society_followers
 -- ===========================================================================
@@ -208,15 +229,19 @@ create table if not exists public.society_followers (
   created_at timestamptz not null default now(),
   constraint society_followers_pkey primary key (society_id, user_id)
 );
+
 create index if not exists society_followers_society_id_idx
   on public.society_followers (society_id);
+
 alter table public.society_followers enable row level security;
+
 drop policy if exists society_followers_select_own on public.society_followers;
 create policy society_followers_select_own
   on public.society_followers
   for select
   to authenticated
   using (user_id = (select auth.uid()));
+
 drop policy if exists society_followers_require_allowed_identity on public.society_followers;
 create policy society_followers_require_allowed_identity
   on public.society_followers
@@ -225,9 +250,11 @@ create policy society_followers_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 revoke all on table public.society_followers from public, anon, authenticated;
 grant select on table public.society_followers to authenticated;
 grant all on table public.society_followers to service_role;
+
 -- ===========================================================================
 -- 5. Alter public.forum_topics: event lifecycle, society, capacity
 -- ===========================================================================
@@ -243,16 +270,20 @@ alter table public.forum_topics
   add column if not exists society_id uuid,
   add column if not exists capacity integer,
   add column if not exists waitlist_enabled boolean not null default false;
+
 -- Backfill existing topics once; re-running only touches NULL values.
 update public.forum_topics
 set starts_at = coalesce(created_at, now())
 where starts_at is null;
+
 update public.forum_topics
 set ends_at = starts_at + interval '2 hours'
 where ends_at is null;
+
 alter table public.forum_topics
   alter column starts_at set not null,
   alter column ends_at set not null;
+
 -- Named CHECK / FK constraints added idempotently (re-run safe).
 do $$
 begin
@@ -341,12 +372,14 @@ begin
   end if;
 end;
 $$;
+
 create index if not exists forum_topics_starts_at_idx
   on public.forum_topics (starts_at);
 create index if not exists forum_topics_society_id_starts_at_idx
   on public.forum_topics (society_id, starts_at);
 create index if not exists forum_topics_status_ends_at_idx
   on public.forum_topics (status, ends_at);
+
 -- ===========================================================================
 -- Helper: public.is_society_manager(uuid)
 -- SECURITY DEFINER so policies can check membership without exposing the rest
@@ -371,8 +404,10 @@ as $$
         and m.role in ('owner', 'editor')
     );
 $$;
+
 revoke all on function public.is_society_manager(uuid) from public, anon;
 grant execute on function public.is_society_manager(uuid) to authenticated;
+
 -- forum_topics: hide drafts from everyone except the author and society managers.
 drop policy if exists forum_topics_select_authenticated on public.forum_topics;
 create policy forum_topics_select_authenticated
@@ -384,6 +419,7 @@ create policy forum_topics_select_authenticated
     or author_id = (select auth.uid())
     or (society_id is not null and public.is_society_manager(society_id))
   );
+
 -- Direct insert: verified author for personal events, or society manager for
 -- society events; only draft/published; ends in the future and after start.
 drop policy if exists forum_topics_insert_verified_author on public.forum_topics;
@@ -412,6 +448,7 @@ create policy forum_topics_insert_verified_author
       )
     )
   );
+
 -- Update: author or society manager. Final row must keep ownership rules and
 -- either remain in the future or be closed (cancelled/completed).
 drop policy if exists forum_topics_update_author_or_society_manager on public.forum_topics;
@@ -430,6 +467,7 @@ create policy forum_topics_update_author_or_society_manager
     )
     and (ends_at > now() or status in ('cancelled', 'completed'))
   );
+
 -- DELETE policy forum_topics_delete_own stays as-is (author only).
 
 -- Draft visibility defense in depth: comments and reactions can only be
@@ -448,6 +486,7 @@ create policy forum_comments_select_authenticated
       where t.id = forum_comments.topic_id
     )
   );
+
 drop policy if exists forum_comments_insert_own on public.forum_comments;
 create policy forum_comments_insert_own
   on public.forum_comments
@@ -461,6 +500,7 @@ create policy forum_comments_insert_own
       where t.id = forum_comments.topic_id
     )
   );
+
 drop policy if exists forum_reactions_insert_own on public.forum_reactions;
 create policy forum_reactions_insert_own
   on public.forum_reactions
@@ -474,6 +514,7 @@ create policy forum_reactions_insert_own
       where t.id = forum_reactions.topic_id
     )
   );
+
 -- society_id is intentionally excluded from the authenticated UPDATE column
 -- grant so a direct PostgREST PATCH cannot move an event to another society.
 -- service_role keeps table-level UPDATE for admin reassignment. The trigger
@@ -492,13 +533,16 @@ begin
   return new;
 end;
 $$;
+
 revoke all on function public.guard_forum_topics_society_id()
   from public, anon, authenticated;
+
 drop trigger if exists forum_topics_guard_society_id on public.forum_topics;
 create trigger forum_topics_guard_society_id
   before update of society_id on public.forum_topics
   for each row
   execute function public.guard_forum_topics_society_id();
+
 revoke all on table public.forum_topics from public, anon, authenticated;
 grant select, insert, delete on table public.forum_topics to authenticated;
 grant update (
@@ -508,9 +552,11 @@ grant update (
   capacity, waitlist_enabled, updated_at
 ) on table public.forum_topics to authenticated;
 grant select, insert, update, delete on table public.forum_topics to service_role;
+
 -- admin_audit_log: service_role insert/select remains from 0006.
 grant select, insert on table public.admin_audit_log to service_role;
 grant usage, select on sequence public.admin_audit_log_id_seq to service_role;
+
 -- ===========================================================================
 -- public.forum_event_rsvps
 -- ===========================================================================
@@ -527,22 +573,27 @@ create table if not exists public.forum_event_rsvps (
   updated_at timestamptz not null default now(),
   constraint forum_event_rsvps_pkey primary key (topic_id, user_id)
 );
+
 create index if not exists forum_event_rsvps_topic_status_waitlisted_idx
   on public.forum_event_rsvps (topic_id, status, waitlisted);
 create index if not exists forum_event_rsvps_user_id_idx
   on public.forum_event_rsvps (user_id);
+
 drop trigger if exists forum_event_rsvps_set_updated_at on public.forum_event_rsvps;
 create trigger forum_event_rsvps_set_updated_at
   before update on public.forum_event_rsvps
   for each row
   execute function public.touch_updated_at();
+
 alter table public.forum_event_rsvps enable row level security;
+
 drop policy if exists forum_event_rsvps_select_own on public.forum_event_rsvps;
 create policy forum_event_rsvps_select_own
   on public.forum_event_rsvps
   for select
   to authenticated
   using (user_id = (select auth.uid()));
+
 drop policy if exists forum_event_rsvps_require_allowed_identity on public.forum_event_rsvps;
 create policy forum_event_rsvps_require_allowed_identity
   on public.forum_event_rsvps
@@ -551,9 +602,11 @@ create policy forum_event_rsvps_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 revoke all on table public.forum_event_rsvps from public, anon, authenticated;
 grant select on table public.forum_event_rsvps to authenticated;
 grant all on table public.forum_event_rsvps to service_role;
+
 -- ===========================================================================
 -- RPC A: public.society_follow_summaries(uuid[])
 -- ===========================================================================
@@ -597,8 +650,10 @@ begin
   ) d;
 end;
 $$;
+
 revoke all on function public.society_follow_summaries(uuid[]) from public, anon;
 grant execute on function public.society_follow_summaries(uuid[]) to authenticated;
+
 -- ===========================================================================
 -- RPC B: public.set_society_follow(uuid, boolean)
 -- ===========================================================================
@@ -659,8 +714,10 @@ begin
          v_count as follower_count;
 end;
 $$;
+
 revoke all on function public.set_society_follow(uuid, boolean) from public, anon;
 grant execute on function public.set_society_follow(uuid, boolean) to authenticated;
+
 -- ===========================================================================
 -- RPC C: public.forum_event_rsvp_summaries(uuid[])
 -- ===========================================================================
@@ -731,8 +788,10 @@ begin
   ) d;
 end;
 $$;
+
 revoke all on function public.forum_event_rsvp_summaries(uuid[]) from public, anon;
 grant execute on function public.forum_event_rsvp_summaries(uuid[]) to authenticated;
+
 -- ===========================================================================
 -- RPC D: public.set_event_rsvp(uuid, text)
 -- ===========================================================================
@@ -932,8 +991,10 @@ begin
   );
 end;
 $$;
+
 revoke all on function public.set_event_rsvp(uuid, text) from public, anon;
 grant execute on function public.set_event_rsvp(uuid, text) to authenticated;
+
 -- ===========================================================================
 -- RPC F: public.clear_event_rsvp(uuid)
 -- ===========================================================================
@@ -1042,8 +1103,10 @@ begin
   );
 end;
 $$;
+
 revoke all on function public.clear_event_rsvp(uuid) from public, anon;
 grant execute on function public.clear_event_rsvp(uuid) to authenticated;
+
 -- ===========================================================================
 -- RPC E: public.event_attendees(uuid)
 -- Organizer-only (topic author or society owner/editor); no emails exposed.
@@ -1110,7 +1173,9 @@ begin
   order by r.created_at asc, r.user_id asc;
 end;
 $$;
+
 revoke all on function public.event_attendees(uuid) from public, anon;
 grant execute on function public.event_attendees(uuid) to authenticated;
+
 -- Refresh PostgREST's schema cache so the new tables/columns/RPCs are visible.
 notify pgrst, 'reload schema';

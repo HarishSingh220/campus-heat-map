@@ -12,6 +12,7 @@ import {
 import { Avatar } from "@/components/Avatar";
 import { useAuth } from "@/components/AuthProvider";
 import { DeleteControl } from "@/components/DeleteControl";
+import { EventDateBlock } from "@/components/EventDateBlock";
 import {
   EmptyPanel,
   ErrorPanel,
@@ -24,6 +25,7 @@ import {
 } from "@/components/Feedback";
 import { ReactionBar } from "@/components/ReactionBar";
 import { Stamp } from "@/components/Stamp";
+import { TopicStatusStamp } from "@/components/TopicStatusStamp";
 import { VerifiedSeal } from "@/components/VerifiedSeal";
 import {
   createComment,
@@ -38,8 +40,11 @@ import { LIMITS } from "@/lib/constants";
 import {
   formatCoordinates,
   formatDateTime,
+  formatZonedDateTime,
+  getEventTiming,
   pluralize,
   signInPath,
+  timeZoneLabel,
 } from "@/lib/format";
 import {
   buttonClass,
@@ -52,8 +57,18 @@ import {
 } from "@/lib/styles";
 import { applyReactions } from "@/lib/topic-utils";
 import { useCurrentPath } from "@/lib/use-current-path";
-import type { Comment, ReactionSummary, Topic } from "@/lib/types";
+import type { Comment, ReactionSummary, RsvpSummary, Topic } from "@/lib/types";
 import { useUnsavedChangesWarning } from "@/lib/use-unsaved-warning";
+
+import { EventGallery } from "@/components/EventGallery";
+import { SaveButton } from "@/components/SaveButton";
+
+import { AttendeeList } from "./AttendeeList";
+import { CalendarDownload } from "./CalendarDownload";
+import { CheckinPanel } from "./CheckinPanel";
+import { FeedbackPanel } from "./FeedbackPanel";
+import { OrganizerPanel } from "./OrganizerPanel";
+import { RsvpPanel } from "./RsvpPanel";
 
 interface DetailState {
   status: "loading" | "ready" | "error";
@@ -381,6 +396,80 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
     });
   }, []);
 
+  const handleRsvpChange = useCallback((rsvp: RsvpSummary) => {
+    setState((previous) =>
+      previous.topic ? { ...previous, topic: { ...previous.topic, rsvp } } : previous,
+    );
+  }, []);
+
+  const handleSaveChange = useCallback(
+    (next: { saved: boolean; save_count: number }) => {
+      setState((previous) =>
+        previous.topic
+          ? {
+              ...previous,
+              topic: {
+                ...previous.topic,
+                saved_by_me: next.saved,
+                save_count: next.save_count,
+              },
+            }
+          : previous,
+      );
+    },
+    [],
+  );
+
+  const handleCheckedIn = useCallback((alreadyCheckedIn: boolean) => {
+    setState((previous) =>
+      previous.topic
+        ? {
+            ...previous,
+            topic: {
+              ...previous.topic,
+              checked_in: true,
+              checkin_count:
+                alreadyCheckedIn || previous.topic.checked_in
+                  ? previous.topic.checkin_count
+                  : previous.topic.checkin_count + 1,
+            },
+          }
+        : previous,
+    );
+  }, []);
+
+  const handleFeedbackSaved = useCallback(
+    (next: {
+      my_feedback: NonNullable<Topic["my_feedback"]>;
+      feedback_summary: Topic["feedback_summary"];
+    }) => {
+      setState((previous) =>
+        previous.topic
+          ? {
+              ...previous,
+              topic: {
+                ...previous.topic,
+                my_feedback: next.my_feedback,
+                feedback_summary: next.feedback_summary,
+              },
+            }
+          : previous,
+      );
+    },
+    [],
+  );
+
+  const handleTopicChange = useCallback((updated: Topic) => {
+    setState((previous) => ({ ...previous, topic: updated }));
+  }, []);
+
+  const handleDeleted = useCallback(() => {
+    router.push("/forum");
+  }, [router]);
+
+  const handleRefreshNeeded = handleRefresh;
+  const handleUnauthorized = clearSession;
+
   if (state.status === "loading") {
     return (
       <div className={PAGE_PAD}>
@@ -473,6 +562,17 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
   const lat = topic.location.lat;
   const lng = topic.location.lng;
   const osmUrl = `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lng.toFixed(6)}#map=17/${lat.toFixed(6)}/${lng.toFixed(6)}`;
+  const status = topic.status ?? "published";
+  const timing = getEventTiming(
+    topic.starts_at,
+    topic.ends_at,
+    topic.all_day,
+    topic.timezone,
+  );
+  const societyRef = topic.society_ref ?? null;
+  const canManage =
+    (topic.permissions?.can_edit ?? false) ||
+    (topic.permissions?.can_delete ?? false);
 
   return (
     <div className={PAGE_PAD}>
@@ -487,11 +587,21 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
           All notices
         </Link>
 
-        <header className="mt-2 border-b-2 border-ink pb-6">
+        <header className="mt-4 border-2 border-ink bg-newsprint-dim/35 p-5 sm:p-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
-              {topic.society}
-            </p>
+            {societyRef ? (
+              <Link
+                href={`/societies/${encodeURIComponent(societyRef.slug)}`}
+                className={`font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp ${LINK_UNDERLINE}`}
+              >
+                {societyRef.name}
+              </Link>
+            ) : (
+              <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
+                {topic.society}
+              </p>
+            )}
+            {societyRef?.verified ? <VerifiedSeal /> : null}
             <span aria-hidden="true" className="text-faded">
               /
             </span>
@@ -499,18 +609,69 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
               dateTime={topic.created_at}
               className="font-body text-xs font-bold uppercase tracking-[0.12em] text-faded"
             >
-              {formatDateTime(topic.created_at)}
+              Filed {formatDateTime(topic.created_at)}
             </time>
+            <TopicStatusStamp status={status} size="sm" tilt="right" />
+            {topic.series ? (
+              <Stamp tone="faded" size="sm">
+                Series · part {topic.series.index + 1}
+              </Stamp>
+            ) : null}
           </div>
 
-          <h1
-            id="topic-headline"
-            className="mt-2 break-words font-headline text-[2.15rem] font-black leading-[0.98] tracking-[-0.015em] text-balance sm:text-5xl lg:text-[3.4rem]"
-          >
-            {topic.event_name}
-          </h1>
+          {topic.cohosts && topic.cohosts.length > 0 ? (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <span className="font-body text-[0.68rem] font-bold uppercase tracking-[0.16em] text-faded">
+                Co-hosted with
+              </span>
+              {topic.cohosts.map((ref, index) => (
+                <span key={ref.id} className="inline-flex items-center gap-1">
+                  {index > 0 ? (
+                    <span aria-hidden="true" className="text-faded">
+                      ,
+                    </span>
+                  ) : null}
+                  <Link
+                    href={`/societies/${encodeURIComponent(ref.slug)}`}
+                    className={`font-bold ${LINK_UNDERLINE}`}
+                  >
+                    {ref.name}
+                  </Link>
+                  {ref.verified ? <VerifiedSeal /> : null}
+                </span>
+              ))}
+            </p>
+          ) : null}
 
-          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <div className="mt-6 flex items-start gap-5">
+            <EventDateBlock
+              startsAt={topic.starts_at}
+              endsAt={topic.ends_at}
+              allDay={topic.all_day}
+              timeZone={topic.timezone}
+            />
+            <div className="min-w-0 flex-1">
+              <h1
+                id="topic-headline"
+                className="break-words font-headline text-[2.15rem] font-black leading-[0.98] tracking-[-0.015em] text-balance sm:text-5xl lg:text-[3.4rem]"
+              >
+                {topic.event_name}
+              </h1>
+              {timing.valid ? (
+                <p className="mt-3 text-[1.02rem] leading-snug">
+                  <span className="font-bold">{timing.dateLabel}</span>
+                  <span className="text-faded"> · {timing.timeLabel}</span>
+                  {!topic.all_day ? (
+                    <span className="mt-0.5 block text-sm text-faded">
+                      Times shown in {timeZoneLabel(topic.timezone)}
+                    </span>
+                  ) : null}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm">
             <Avatar
               src={topic.author.avatar_url}
               name={topic.author.display_name}
@@ -521,8 +682,101 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
               <strong className="font-bold">{topic.author.display_name}</strong>
             </span>
             {topic.author.is_verified ? <VerifiedSeal /> : null}
+            <div className="ml-auto">
+              <SaveButton
+                topicId={topic.id}
+                saved={topic.saved_by_me}
+                saveCount={topic.save_count}
+                signedIn
+                nextPath={`/forum/${encodeURIComponent(topic.id)}`}
+                size="sm"
+                onChange={handleSaveChange}
+                onUnauthorized={handleUnauthorized}
+              />
+            </div>
           </div>
         </header>
+
+        <EventGallery
+          eventName={topic.event_name}
+          coverImageUrl={topic.cover_image_url}
+          media={topic.media}
+        />
+
+        {status === "cancelled" ? (
+          <div
+            role="status"
+            className="mt-5 border-2 border-stamp px-4 py-3"
+          >
+            <Stamp tone="red" size="sm" tilt="left">
+              Cancelled
+            </Stamp>
+            <p className="mt-2 font-headline text-lg font-extrabold leading-snug text-stamp">
+              This event has been called off.
+            </p>
+            {topic.cancelled_reason ? (
+              <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed text-ink/90">
+                {topic.cancelled_reason}
+              </p>
+            ) : (
+              <p className="mt-1 text-sm leading-relaxed text-ink/90">
+                The organizer hasn’t left a reason.
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {status === "completed" ? (
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-2 border-ink px-4 py-3">
+            <Stamp tone="ink" size="sm">
+              Completed
+            </Stamp>
+            <p className="text-sm leading-snug">
+              This event has taken place and moved to the archive.
+            </p>
+          </div>
+        ) : null}
+
+        {status === "draft" ? (
+          <div className="mt-5 flex flex-wrap items-center gap-3 border-2 border-ink border-dashed px-4 py-3">
+            <Stamp tone="faded" size="sm">
+              Draft
+            </Stamp>
+            <p className="text-sm leading-snug">
+              Only you can see this draft. Publish it from the organizer desk
+              below when the details are settled.
+            </p>
+          </div>
+        ) : null}
+
+        {topic.rescheduled_from ? (
+          <div className="mt-5 border-l-4 border-stamp bg-newsprint-dim px-4 py-3">
+            <Stamp tone="red" size="sm" tilt="left">
+              Rescheduled
+            </Stamp>
+            <p className="mt-2 text-sm leading-snug">
+              This event moved. It was originally set for{" "}
+              <strong className="font-bold">
+                {formatZonedDateTime(
+                  topic.rescheduled_from,
+                  topic.timezone,
+                )}
+              </strong>
+              .
+            </p>
+          </div>
+        ) : null}
+
+        {topic.pinned_update ? (
+          <div className="mt-5 border-2 border-ink bg-newsprint-dim px-4 py-3">
+            <Stamp tone="ink" size="sm">
+              Pinned update
+            </Stamp>
+            <p className="mt-2 whitespace-pre-line break-words leading-relaxed text-ink/95">
+              {topic.pinned_update}
+            </p>
+          </div>
+        ) : null}
 
         <div className="pt-5">
           {state.staleError ? (
@@ -538,9 +792,46 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,19rem)] lg:gap-10">
             <div className="min-w-0">
-              <div className="whitespace-pre-line break-words text-[1.08rem] leading-[1.75] text-ink/95">
+              <div className="border-2 border-ink bg-newsprint-dim/20 p-5 whitespace-pre-line break-words text-lg leading-[1.75] text-ink/95 sm:p-7">
                 {topic.description}
               </div>
+
+              <RsvpPanel
+                topic={topic}
+                signedIn
+                nextPath={`/forum/${encodeURIComponent(topic.id)}`}
+                onRsvpChange={handleRsvpChange}
+                onRefreshNeeded={handleRefreshNeeded}
+                onUnauthorized={handleUnauthorized}
+              />
+
+              <CheckinPanel
+                topic={topic}
+                onCheckedIn={handleCheckedIn}
+                onUnauthorized={handleUnauthorized}
+              />
+
+              <FeedbackPanel
+                topic={topic}
+                onSaved={handleFeedbackSaved}
+                onUnauthorized={handleUnauthorized}
+              />
+
+              {canManage ? (
+                <OrganizerPanel
+                  topic={topic}
+                  onTopicChange={handleTopicChange}
+                  onDeleted={handleDeleted}
+                  onUnauthorized={handleUnauthorized}
+                />
+              ) : null}
+
+              {topic.permissions?.can_view_attendees ? (
+                <AttendeeList
+                  topicId={topic.id}
+                  onUnauthorized={handleUnauthorized}
+                />
+              ) : null}
 
               <section
                 aria-labelledby="reactions-heading"
@@ -571,7 +862,7 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                 </div>
               </section>
 
-              {isOwnTopic ? (
+              {!canManage && isOwnTopic ? (
                 <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-ink/40 pt-4">
                   <p className="text-sm text-faded">
                     You filed this notice.
@@ -617,12 +908,15 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                     No comments yet. Be the first to add a note.
                   </p>
                 ) : (
-                  <ol className="mt-5 divide-y divide-ink/30 border-t border-ink/30">
+                  <ol className="mt-5 space-y-4">
                     {comments.map((comment) => {
                       const ownComment =
                         userId !== null && userId === comment.author.id;
                       return (
-                        <li key={comment.id} className="py-4">
+                        <li
+                          key={comment.id}
+                          className="border-2 border-ink bg-newsprint-dim/25 p-4 sm:p-5"
+                        >
                           <article aria-label={`Comment by ${comment.author.display_name}`}>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
                               <Avatar
@@ -671,9 +965,9 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
             <aside
               aria-labelledby="particulars-heading"
-              className="min-w-0 lg:border-l lg:border-ink/30 lg:pl-7"
+              className="min-w-0 border-2 border-ink bg-newsprint-dim/35 p-5 sm:p-6"
             >
-              <div className="border-2 border-ink p-4 sm:p-5 lg:border-0 lg:p-0">
+              <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/40 pb-3">
                   <h2
                     id="particulars-heading"
@@ -688,6 +982,46 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
 
                 <dl className="mt-4 space-y-4">
                   <div>
+                    <dt className={FACT_LABEL}>When</dt>
+                    <dd className="mt-0.5 break-words leading-snug">
+                      {timing.valid ? (
+                        <>
+                          <span className="block font-bold">
+                            {timing.dateLabel}
+                          </span>
+                          <span className="block text-faded">
+                            {timing.timeLabel}
+                          </span>
+                          {!topic.all_day ? (
+                            <span className="mt-0.5 block text-sm text-faded">
+                              {timeZoneLabel(topic.timezone)}
+                            </span>
+                          ) : null}
+                        </>
+                      ) : (
+                        "Date to be confirmed"
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={FACT_LABEL}>Status</dt>
+                    <dd className="mt-0.5 flex flex-wrap items-center gap-2 leading-snug">
+                      {status === "published" ? (
+                        "Published"
+                      ) : (
+                        <TopicStatusStamp status={status} size="sm" />
+                      )}
+                      {topic.capacity !== null && topic.capacity !== undefined ? (
+                        <span className="text-sm text-faded">
+                          {topic.capacity === 1
+                            ? "1 place"
+                            : `${topic.capacity} places`}
+                          {topic.waitlist_enabled ? " · waitlist" : ""}
+                        </span>
+                      ) : null}
+                    </dd>
+                  </div>
+                  <div>
                     <dt className={FACT_LABEL}>Host</dt>
                     <dd className="mt-0.5 break-words leading-snug">
                       {topic.host}
@@ -696,13 +1030,28 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                   <div>
                     <dt className={FACT_LABEL}>Society</dt>
                     <dd className="mt-0.5 break-words leading-snug">
-                      {topic.society}
+                      {societyRef ? (
+                        <Link
+                          href={`/societies/${encodeURIComponent(societyRef.slug)}`}
+                          className={`${LINK_UNDERLINE} font-bold`}
+                        >
+                          {societyRef.name}
+                        </Link>
+                      ) : (
+                        topic.society
+                      )}
                     </dd>
                   </div>
                   <div>
                     <dt className={FACT_LABEL}>Venue</dt>
                     <dd className="mt-0.5 break-words leading-snug">
                       {topic.location.name}
+                      <Link
+                        href={`/campus-map?event=${topic.id}`}
+                        className={`${LINK_UNDERLINE} mt-1 flex min-h-11 items-center text-sm font-bold`}
+                      >
+                        Open venue on campus map
+                      </Link>
                     </dd>
                   </div>
                   <div>
@@ -745,7 +1094,34 @@ function TopicDetailBody({ id, userId }: { id: string; userId: string }) {
                       </dd>
                     </div>
                   </div>
+                  {topic.rsvp ? (
+                    <div className="grid grid-cols-3 gap-3 border-t border-ink/40 pt-3">
+                      <div>
+                        <dt className={FACT_LABEL}>Going</dt>
+                        <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
+                          {topic.rsvp.going_count}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className={FACT_LABEL}>Interested</dt>
+                        <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
+                          {topic.rsvp.interested_count}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className={FACT_LABEL}>Waitlist</dt>
+                        <dd className="mt-0.5 font-headline text-xl font-extrabold tabular-nums leading-none">
+                          {topic.rsvp.waitlisted_count}
+                        </dd>
+                      </div>
+                    </div>
+                  ) : null}
                 </dl>
+
+                <div className="mt-5 border-t border-ink/40 pt-4">
+                  <p className={`${FACT_LABEL} mb-2`}>Calendar</p>
+                  <CalendarDownload topicId={topic.id} />
+                </div>
               </div>
             </aside>
           </div>

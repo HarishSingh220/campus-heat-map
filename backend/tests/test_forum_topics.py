@@ -25,12 +25,41 @@ TOPIC_KEYS = {
     "location",
     "author",
     "created_at",
+    "starts_at",
+    "ends_at",
+    "all_day",
+    "timezone",
+    "status",
+    "cancelled_reason",
+    "rescheduled_from",
+    "pinned_update",
+    "society_ref",
+    "capacity",
+    "waitlist_enabled",
+    "rsvp",
+    "permissions",
     "comment_count",
     "reaction_count",
     "reactions",
     "my_reactions",
+    "cover_image_url",
+    "media",
+    "saved_by_me",
+    "save_count",
+    "cohosts",
+    "checked_in",
+    "checkin_count",
+    "feedback_summary",
+    "my_feedback",
+    "series",
 }
 AUTHOR_KEYS = {"id", "display_name", "avatar_url", "is_verified"}
+
+
+def _future_iso(days=2, hours=0):
+    from datetime import datetime, timedelta, timezone
+
+    return (datetime.now(timezone.utc) + timedelta(days=days, hours=hours)).isoformat()
 
 
 def valid_topic_payload(**overrides):
@@ -45,6 +74,8 @@ def valid_topic_payload(**overrides):
             "lng": 77.5946,
             "place_id": "place-lib",
         },
+        "starts_at": _future_iso(2),
+        "ends_at": _future_iso(2, 3),
     }
     payload.update(overrides)
     return payload
@@ -161,7 +192,9 @@ def test_create_topic_success_as_verified_user(client, db):
         ),
     )
     assert response.status_code == 201
-    topic = response.get_json()["topic"]
+    body = response.get_json()
+    topic = body["topic"]
+    assert body["series"] == [topic]
     assert set(topic.keys()) == TOPIC_KEYS
     assert topic["event_name"] == "Hack Night"
     assert topic["description"] == "Build something fun"

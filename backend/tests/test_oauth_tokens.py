@@ -36,6 +36,9 @@ UNVERIFIED_OAUTH_TOKENS = [
 
 
 def _valid_topic_payload():
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
     return {
         "event_name": "OAuth Mixer",
         "description": "Meet new people.",
@@ -46,6 +49,8 @@ def _valid_topic_payload():
             "lat": 12.9716,
             "lng": 77.5946,
         },
+        "starts_at": (now + timedelta(days=2)).isoformat(),
+        "ends_at": (now + timedelta(days=2, hours=2)).isoformat(),
     }
 
 

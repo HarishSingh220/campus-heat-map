@@ -14,3 +14,12 @@ export function applyReactions(
       .map((item) => item.emoji),
   };
 }
+
+/** True once an event is cancelled, completed or its end time has passed. */
+export function isEventClosed(topic: Topic): boolean {
+  if (topic.status === "cancelled" || topic.status === "completed") {
+    return true;
+  }
+  const end = new Date(topic.ends_at).getTime();
+  return Number.isFinite(end) && end <= Date.now();
+}

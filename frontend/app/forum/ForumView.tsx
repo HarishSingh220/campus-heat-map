@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
@@ -32,9 +33,10 @@ import {
 } from "@/lib/styles";
 import { applyReactions } from "@/lib/topic-utils";
 import { useCurrentPath } from "@/lib/use-current-path";
-import type { ReactionSummary, Topic, User } from "@/lib/types";
+import type { ReactionSummary, Topic, TopicView, User } from "@/lib/types";
 
 interface ForumState {
+  view: TopicView;
   items: Topic[];
   total: number;
   status: "loading" | "ready" | "error";
@@ -47,6 +49,7 @@ interface ForumState {
 }
 
 const INITIAL_STATE: ForumState = {
+  view: "upcoming",
   items: [],
   total: 0,
   status: "loading",
@@ -60,10 +63,13 @@ const INITIAL_STATE: ForumState = {
 
 function ForumSkeleton() {
   return (
-    <div role="status" aria-live="polite" className="mt-5 space-y-5">
+    <div role="status" aria-live="polite" className="mt-6 space-y-6">
       <span className="sr-only">Loading the latest notices…</span>
       {[0, 1, 2].map((index) => (
-        <div key={index} className="border-2 border-ink p-5 sm:p-6">
+        <div
+          key={index}
+          className="border-2 border-ink bg-newsprint-dim/35 p-6 sm:p-8"
+        >
           <div className="h-3 w-24 bg-ink/15 motion-safe:animate-pulse" />
           <div className="mt-3 h-8 w-11/12 bg-ink/15 motion-safe:animate-pulse sm:w-3/4" />
           <SkeletonLines count={index === 0 ? 4 : 3} className="mt-4" />
@@ -85,11 +91,11 @@ function ForumMasthead({
   children?: ReactNode;
 }) {
   return (
-    <header className="border-b-2 border-ink pb-6">
+    <header className="border-b-2 border-ink pb-8">
       <div
         className={
           children
-            ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,21rem)] lg:items-end lg:gap-10"
+            ? "grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-end lg:gap-12"
             : undefined
         }
       >
@@ -97,10 +103,10 @@ function ForumMasthead({
           <p className="font-body text-xs font-bold uppercase tracking-[0.2em] text-stamp">
             Campus noticeboard
           </p>
-          <h1 className="mt-2 font-headline text-4xl font-black leading-[0.95] tracking-[-0.015em] sm:text-5xl">
+          <h1 className="mt-3 font-headline text-4xl font-black leading-[0.95] tracking-[-0.015em] sm:text-5xl">
             The Forum
           </h1>
-          <p className="mt-4 max-w-[58ch] text-[1.05rem] leading-relaxed text-ink/90">
+          <p className="mt-5 max-w-[58ch] text-lg leading-relaxed text-ink/90">
             {signedIn
               ? "Events, talks, markets and mixers, filed by students and societies. Read the notices, add your voice, or post one of your own."
               : "Events, talks, markets and mixers, filed by students and societies. Sign in with your campus account to read the notices, react to events and join the conversation."}
@@ -179,7 +185,7 @@ function PostEventGate({ userId }: { userId: string }) {
       <div
         role="status"
         aria-live="polite"
-        className="border-2 border-ink p-4"
+        className="border-2 border-ink p-5 sm:p-6"
       >
         <div className="flex items-center gap-3">
           <Stamp tone="ink" size="sm">
@@ -196,7 +202,7 @@ function PostEventGate({ userId }: { userId: string }) {
     const apiError = state.error;
     const needsSignIn = apiError?.status === 403;
     return (
-      <div className="border-2 border-ink p-4">
+      <div className="border-2 border-ink p-5 sm:p-6">
         <Stamp tone="ink" size="sm">
           Status unknown
         </Stamp>
@@ -235,7 +241,7 @@ function PostEventGate({ userId }: { userId: string }) {
 
   if (profile && !profile.is_verified) {
     return (
-      <div className="border-2 border-stamp p-4">
+      <div className="border-2 border-stamp p-5 sm:p-6">
         <Stamp tone="red" tilt="right">
           Not yet verified
         </Stamp>
@@ -259,7 +265,7 @@ function PostEventGate({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="border-2 border-ink p-4">
+    <div className="border-2 border-ink p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={FACT_LABEL}>Verified contributor</p>
         <VerifiedSeal />
@@ -280,18 +286,33 @@ function PostEventGate({ userId }: { userId: string }) {
  */
 function ForumDesk({ userId }: { userId: string }) {
   const { clearSession } = useAuth();
-  const [forum, setForum] = useState<ForumState>(INITIAL_STATE);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const view: TopicView =
+    searchParams.get("view") === "past" ? "past" : "upcoming";
+  const [storedForum, setForum] = useState<ForumState>(INITIAL_STATE);
   const [version, setVersion] = useState(0);
+  // State is tagged with the view it was loaded for, so a URL change (tab
+  // click or browser back/forward) reads as loading until the new view lands.
+  const forum: ForumState =
+    storedForum.view === view
+      ? storedForum
+      : { ...INITIAL_STATE, view };
 
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
 
-    getTopics({ limit: PAGE_SIZE, offset: 0 }, controller.signal).then(
+    getTopics(
+      { limit: PAGE_SIZE, offset: 0, view },
+      controller.signal,
+    ).then(
       (response) => {
         if (!active) return;
         setForum((previous) => ({
           ...previous,
+          view,
           items: response.items,
           total: response.total,
           status: "ready",
@@ -312,10 +333,11 @@ function ForumDesk({ userId }: { userId: string }) {
           return;
         }
         setForum((previous) =>
-          previous.status === "ready"
+          previous.status === "ready" && previous.view === view
             ? { ...previous, refreshing: false, staleError: apiError }
             : {
                 ...previous,
+                view,
                 status: "error",
                 error: apiError,
                 refreshing: false,
@@ -328,11 +350,26 @@ function ForumDesk({ userId }: { userId: string }) {
       active = false;
       controller.abort();
     };
-  }, [userId, version, clearSession]);
+  }, [userId, version, view, clearSession]);
+
+  const handleViewChange = (nextView: TopicView) => {
+    if (nextView === view) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextView === "upcoming") {
+      params.delete("view");
+    } else {
+      params.set("view", nextView);
+    }
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  };
 
   const handleRetry = () => {
     setForum((previous) => ({
       ...previous,
+      view,
       status: "loading",
       error: null,
     }));
@@ -342,6 +379,7 @@ function ForumDesk({ userId }: { userId: string }) {
   const handleRefresh = () => {
     setForum((previous) => ({
       ...previous,
+      view,
       refreshing: true,
       staleError: null,
       loadMoreError: null,
@@ -358,7 +396,7 @@ function ForumDesk({ userId }: { userId: string }) {
       loadMoreError: null,
     }));
     try {
-      const response = await getTopics({ limit: PAGE_SIZE, offset });
+      const response = await getTopics({ limit: PAGE_SIZE, offset, view });
       setForum((previous) => {
         const existing = new Set(previous.items.map((topic) => topic.id));
         const fresh = response.items.filter(
@@ -366,6 +404,7 @@ function ForumDesk({ userId }: { userId: string }) {
         );
         return {
           ...previous,
+          view,
           items: [...previous.items, ...fresh],
           total: response.total,
           loadingMore: false,
@@ -412,6 +451,36 @@ function ForumDesk({ userId }: { userId: string }) {
   }, []);
 
   const remaining = Math.max(0, forum.total - forum.items.length);
+  const isUpcoming = view === "upcoming";
+  const viewCopy = isUpcoming
+    ? {
+        title: "Upcoming notices",
+        caption: "Fresh from the noticeboard.",
+        readySummary: (total: number, loadedAt: number | null) =>
+          `${pluralize(total, "upcoming notice")} on file${
+            loadedAt !== null ? `, updated ${formatClock(loadedAt)}` : ""
+          }.`,
+        emptyStamp: "Nothing ahead",
+        emptyTitle: "No upcoming events on the board.",
+        emptyBody:
+          "When verified contributors or societies file events with dates still ahead, they’ll appear here first.",
+        endLabel: (total: number) =>
+          `End of upcoming notices — all ${pluralize(total, "notice")} shown.`,
+      }
+    : {
+        title: "Past notices",
+        caption: "From the archive.",
+        readySummary: (total: number, loadedAt: number | null) =>
+          `${pluralize(total, "past notice")} in the archive${
+            loadedAt !== null ? `, updated ${formatClock(loadedAt)}` : ""
+          }.`,
+        emptyStamp: "Archive empty",
+        emptyTitle: "No past notices on file yet.",
+        emptyBody:
+          "Events move to the archive once they finish, are cancelled or are marked completed.",
+        endLabel: (total: number) =>
+          `End of the archive — all ${pluralize(total, "notice")} shown.`,
+      };
 
   return (
     <div className={PAGE_PAD}>
@@ -419,19 +488,44 @@ function ForumDesk({ userId }: { userId: string }) {
         <PostEventGate key={userId} userId={userId} />
       </ForumMasthead>
 
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
+      <nav
+        aria-label="Noticeboard view"
+        className="mt-8 flex flex-wrap gap-3"
+      >
+        {(
+          [
+            { key: "upcoming", label: "Upcoming" },
+            { key: "past", label: "Past" },
+          ] as const
+        ).map((tab) => {
+          const active = view === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => handleViewChange(tab.key)}
+              aria-current={active ? "page" : undefined}
+              className={`inline-flex min-h-11 items-center border-2 px-5 py-3 font-body text-base font-bold transition-colors ${
+                active
+                  ? "border-ink bg-ink text-newsprint"
+                  : "border-ink/40 bg-newsprint text-ink hover:border-ink hover:bg-newsprint-dim"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="font-headline text-2xl font-extrabold leading-tight sm:text-[1.75rem]">
-            Latest notices
+          <h2 className="font-headline text-3xl font-extrabold leading-tight">
+            {viewCopy.title}
           </h2>
-          <p className="mt-1 text-sm text-faded">
+          <p className="mt-1 text-sm text-faded" aria-live="polite">
             {forum.status === "ready"
-              ? `${pluralize(forum.total, "notice")} on file${
-                  forum.loadedAt !== null
-                    ? `, updated ${formatClock(forum.loadedAt)}`
-                    : ""
-                }.`
-              : "Fresh from the noticeboard."}
+              ? viewCopy.readySummary(forum.total, forum.loadedAt)
+              : viewCopy.caption}
           </p>
         </div>
         {forum.status === "ready" ? (
@@ -475,25 +569,31 @@ function ForumDesk({ userId }: { userId: string }) {
       {forum.status === "ready" && forum.items.length === 0 ? (
         <EmptyPanel
           className="mt-5"
-          stamp="No notices yet"
-          title="The noticeboard is bare this morning."
+          stamp={viewCopy.emptyStamp}
+          title={viewCopy.emptyTitle}
         >
-          <p>
-            No one has filed an event yet. If you have a verified account, you
-            can be the first name on the board.
-          </p>
-          <Link
-            href="/forum/new"
-            className={`${buttonClass("primary")} mt-2 inline-flex`}
-          >
-            Post an event
-          </Link>
+          <p>{viewCopy.emptyBody}</p>
+          {isUpcoming ? (
+            <Link
+              href="/forum/new"
+              className={`${buttonClass("primary")} mt-2 inline-flex`}
+            >
+              Post an event
+            </Link>
+          ) : (
+            <Link
+              href="/societies"
+              className={`${buttonClass("outline")} mt-2 inline-flex`}
+            >
+              Browse societies
+            </Link>
+          )}
         </EmptyPanel>
       ) : null}
 
       {forum.status === "ready" && forum.items.length > 0 ? (
         <>
-          <div className="mt-5 border-t-2 border-ink">
+          <div className="mt-6 grid gap-6 lg:gap-8">
             {forum.items.map((topic, index) => (
               <TopicCard
                 key={topic.id}
@@ -537,8 +637,7 @@ function ForumDesk({ userId }: { userId: string }) {
             </div>
           ) : (
             <p className="mt-2 border-t border-ink/40 pt-4 text-center text-sm italic text-faded">
-              End of the noticeboard — all {pluralize(forum.total, "notice")}{" "}
-              shown.
+              {viewCopy.endLabel(forum.total)}
             </p>
           )}
         </>

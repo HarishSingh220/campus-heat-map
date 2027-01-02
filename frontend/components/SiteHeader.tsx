@@ -1,7 +1,5 @@
 "use client";
 
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -13,12 +11,11 @@ import {
 } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { NotificationBell } from "@/components/NotificationBell";
 import { useSmoothScroll } from "@/components/SmoothScrollProvider";
 import { accountDisplayName } from "@/lib/account";
 import { formatEditionDate } from "@/lib/format";
 import { buttonClass } from "@/lib/styles";
-
-gsap.registerPlugin(ScrollTrigger);
 
 const DRAWER_ITEMS = [
   { href: "/", label: "Front Page", note: "Today's edition" },
@@ -26,6 +23,9 @@ const DRAWER_ITEMS = [
   { href: "/feed", label: "Feed", note: "Ongoing & upcoming events" },
   { href: "/peers", label: "Peers", note: "Friends on the map" },
   { href: "/forum", label: "Forum", note: "Verified notices & threads" },
+  { href: "/societies", label: "Societies", note: "Clubs, societies & their events" },
+  { href: "/saved", label: "Saved Events", note: "Events you bookmarked" },
+  { href: "/notifications", label: "Notifications", note: "Reminders & society news" },
   { href: "/profile", label: "Profile", note: "Settings & reactions" },
 ] as const;
 
@@ -43,7 +43,7 @@ function isActive(pathname: string, href: string): boolean {
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const { stop, start } = useSmoothScroll();
   const [menuOpen, setMenuOpen] = useState(false);
   const editionDate = useSyncExternalStore(
@@ -52,7 +52,6 @@ export function SiteHeader() {
     getEditionDateServerSnapshot,
   );
 
-  const progressRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
@@ -61,36 +60,6 @@ export function SiteHeader() {
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
   }, []);
-
-  // Thin stamp-red reading progress rule driven by scroll position.
-  // useEffect(() => {
-  //   const bar = progressRef.current;
-  //   if (!bar) return;
-  //   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  //     gsap.set(bar, { scaleX: 0 });
-  //     return;
-  //   }
-
-  //   const tween = gsap.fromTo(
-  //     bar,
-  //     { scaleX: 0 },
-  //     {
-  //       scaleX: 1,
-  //       ease: "none",
-  //       scrollTrigger: {
-  //         trigger: document.documentElement,
-  //         start: "top top",
-  //         end: "bottom bottom",
-  //         scrub: 0.2,
-  //       },
-  //     },
-  //   );
-
-  //   return () => {
-  //     tween.scrollTrigger?.kill();
-  //     tween.kill();
-  //   };
-  // }, [pathname]);
 
   // Focus trap, Escape key close, scroll lock, and focus restoration.
   useEffect(() => {
@@ -182,7 +151,8 @@ export function SiteHeader() {
 
           {/* Right actions: subtle auth link + always-visible hamburger */}
           <div className="flex shrink-0 items-center gap-3">
-            {/* {loading ? null : user ? (
+            <NotificationBell />
+            {loading ? null : user ? (
               <Link
                 href="/profile"
                 className="hidden min-h-11 items-center font-body text-sm font-bold text-ink underline-offset-4 hover:text-stamp hover:underline sm:inline-flex"
@@ -196,7 +166,7 @@ export function SiteHeader() {
               >
                 Sign in
               </Link>
-            )} */}
+            )}
 
             <button
               ref={triggerRef}
@@ -205,9 +175,9 @@ export function SiteHeader() {
               aria-label="Open navigation menu"
               aria-expanded={menuOpen}
               aria-controls="site-nav-drawer"
-              className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap border-2 border-ink bg-newsprint px-2.5  font-body text-xs font-bold uppercase text-ink transition-colors duration-150 hover:bg-ink hover:text-newsprint"
+              className="group inline-flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap border-2 border-ink bg-newsprint px-3.5 py-1.5 font-body text-xs font-bold uppercase text-ink transition-colors duration-150 hover:bg-ink hover:text-newsprint"
             >
-              {/* <span>Menu</span> */}
+              <span>Menu</span>
               <span className="flex w-5 flex-col gap-1" aria-hidden="true">
                 <span className="h-[2px] w-full bg-current transition-transform duration-150 ease-out group-hover:-translate-y-px" />
                 <span className="h-[2px] w-full bg-current transition-opacity duration-150 ease-out group-hover:opacity-60" />
@@ -217,16 +187,6 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {/* Reading progress rule */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden"
-        >
-          <div
-            ref={progressRef}
-            className="h-full w-full origin-left scale-x-0 bg-stamp"
-          />
-        </div>
       </header>
 
       {/* Slide-in side navigation drawer (all screen sizes) */}

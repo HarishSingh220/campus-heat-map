@@ -7,7 +7,7 @@ import { buttonClass, PAGE_PAD } from "@/lib/styles";
 export const metadata: Metadata = {
   title: "Campus map",
   description:
-    "Explore the NSUT Dwarka campus map and its consent-based approximate crowd counts.",
+    "Explore the NSUT Dwarka campus map, its consent-based approximate crowd counts and upcoming event venue pins.",
 };
 
 export default function CampusMapPage() {
@@ -23,7 +23,9 @@ export default function CampusMapPage() {
           </h1>
           <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-faded">
             Counts, including a count of one, appear only for fresh locations
-            shared with consent. Names and precise positions are never shown.{" "}
+            shared with consent. Names and precise positions are never shown.
+            Signed-in readers also see upcoming event venues as pins on the
+            map.{" "}
             <Link href="/profile" className="font-bold underline">
               Manage map visibility in your profile
             </Link>

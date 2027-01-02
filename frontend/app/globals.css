@@ -45,10 +45,12 @@
   --shadow-primary-active: 1px 1px 0 var(--ink);
   --shadow-chip: 2px 2px 0 var(--ink);
   --shadow-desk: 10px 10px 0 rgb(0 0 0 / 0.35);
+  /*
   --shadow-stamp: inset 0 0 0 1.5px var(--newsprint),
     inset 0 0 0 2.5px currentColor;
   --shadow-stamp-sm: inset 0 0 0 1px var(--newsprint),
     inset 0 0 0 2px currentColor;
+  */
 
   /* The page spins in like a newspaper sheet when a route opens */
   --animate-sheet-in: sheet-spin-in 520ms cubic-bezier(0.22, 0.8, 0.2, 1);

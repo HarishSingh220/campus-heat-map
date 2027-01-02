@@ -44,6 +44,21 @@ import {
 } from "@/lib/styles";
 import type { AdminUser, UpdateAdminUserInput } from "@/lib/types";
 
+import {
+  AdminClaimsManager,
+  AdminEventsManager,
+  AdminSocietiesManager,
+} from "./AdminDeskSections";
+
+type DeskTab = "readers" | "societies" | "claims" | "events";
+
+const DESK_TABS: { key: DeskTab; label: string }[] = [
+  { key: "readers", label: "Readers" },
+  { key: "societies", label: "Societies" },
+  { key: "claims", label: "Claims" },
+  { key: "events", label: "Events" },
+];
+
 const PAGE_LIMIT = 20;
 const STORAGE_KEY = "cc.desk.session";
 const MAX_DISPLAY_NAME = 80;
@@ -163,6 +178,7 @@ export function AdminPanelView() {
   const [reloadNonce, setReloadNonce] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<DeskTab>("readers");
 
   const mountedRef = useRef(false);
   const requestSeq = useRef(0);
@@ -192,6 +208,7 @@ export function AdminPanelView() {
     setQueryInput("");
     setAppliedQuery("");
     setNotice(null);
+    setTab("readers");
     setUnlockError(message);
   }, []);
 
@@ -260,7 +277,7 @@ export function AdminPanelView() {
   );
 
   useEffect(() => {
-    if (!adminSession) return;
+    if (!adminSession || tab !== "readers") return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void loadUsers(
@@ -274,7 +291,7 @@ export function AdminPanelView() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [adminSession, appliedQuery, offset, reloadNonce, loadUsers]);
+  }, [adminSession, tab, appliedQuery, offset, reloadNonce, loadUsers]);
 
   const handleUnlock = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -345,9 +362,12 @@ export function AdminPanelView() {
     setNotice(`Saved ${updated.display_name}.`);
   };
 
-  const handleAuthLost = (error: ApiError) => {
-    lock(authLossMessage(error));
-  };
+  const handleAuthLost = useCallback(
+    (error: ApiError) => {
+      lock(authLossMessage(error));
+    },
+    [lock],
+  );
 
   const signedIn = !loading && user !== null;
   const deskOpen = signedIn && adminSession !== null;
@@ -379,8 +399,8 @@ export function AdminPanelView() {
             The copy desk
           </h1>
           <p className="mt-4 max-w-[52ch] font-headline text-xl italic leading-snug text-faded">
-            Correct the record: search readers, edit bylines, badges and
-            reputation.
+            Correct the record: readers, societies, claim decisions and the
+            event ledger — all from one desk.
           </p>
           <div className={`${RULE_DOUBLE} my-6`} />
         </header>
@@ -483,6 +503,55 @@ export function AdminPanelView() {
               </div>
             ) : null}
 
+            <nav
+              aria-label="Copy desk sections"
+              className="flex flex-wrap gap-2 border-b-2 border-ink"
+            >
+              {DESK_TABS.map((entry) => {
+                const active = tab === entry.key;
+                return (
+                  <button
+                    key={entry.key}
+                    type="button"
+                    onClick={() => {
+                      setTab(entry.key);
+                      setNotice(null);
+                    }}
+                    aria-current={active ? "page" : undefined}
+                    className={`-mb-0.5 inline-flex min-h-11 items-center border-2 px-3 pb-2.5 pt-2 font-body text-sm font-bold transition-colors sm:px-4 sm:text-base ${
+                      active
+                        ? "border-ink border-b-newsprint bg-ink text-newsprint"
+                        : "border-ink/40 border-b-transparent bg-transparent text-ink hover:border-ink hover:bg-newsprint-dim"
+                    }`}
+                  >
+                    {entry.label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {tab === "societies" && adminSession ? (
+              <AdminSocietiesManager
+                adminToken={adminSession.token}
+                onAuthLost={handleAuthLost}
+              />
+            ) : null}
+
+            {tab === "claims" && adminSession ? (
+              <AdminClaimsManager
+                adminToken={adminSession.token}
+                onAuthLost={handleAuthLost}
+              />
+            ) : null}
+
+            {tab === "events" && adminSession ? (
+              <AdminEventsManager
+                adminToken={adminSession.token}
+                onAuthLost={handleAuthLost}
+              />
+            ) : null}
+
+            {tab === "readers" ? (
             <section
               aria-labelledby="desk-readers-heading"
               className="space-y-4"
@@ -695,6 +764,7 @@ export function AdminPanelView() {
                 </nav>
               ) : null}
             </section>
+            ) : null}
           </div>
         )}
       </div>

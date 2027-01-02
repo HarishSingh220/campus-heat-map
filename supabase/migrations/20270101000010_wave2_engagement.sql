@@ -28,6 +28,7 @@ alter table public.forum_topics
   add column if not exists view_count integer not null default 0,
   add column if not exists series_id uuid,
   add column if not exists series_index integer not null default 0;
+
 -- Named CHECK constraints added idempotently (re-run safe).
 do $$
 begin
@@ -55,9 +56,11 @@ begin
   end if;
 end;
 $$;
+
 create index if not exists forum_topics_series_id_idx
   on public.forum_topics (series_id, series_index)
   where series_id is not null;
+
 -- Re-scope the updated_at trigger so view_count increments (and only
 -- view_count) do not bump updated_at. Re-running drops and recreates it.
 drop trigger if exists forum_topics_set_updated_at on public.forum_topics;
@@ -71,6 +74,7 @@ create trigger forum_topics_set_updated_at
   on public.forum_topics
   for each row
   execute function public.touch_updated_at();
+
 -- Move INSERT to column-level privileges so server-managed columns (id,
 -- created_at, updated_at, view_count) cannot be forged by a direct PostgREST
 -- insert. series_id / series_index are new client-insertable columns.
@@ -92,6 +96,7 @@ grant update (
   capacity, waitlist_enabled, updated_at
 ) on table public.forum_topics to authenticated;
 grant select, insert, update, delete on table public.forum_topics to service_role;
+
 -- ===========================================================================
 -- 2. public.event_saves
 -- ===========================================================================
@@ -103,17 +108,21 @@ create table if not exists public.event_saves (
   created_at timestamptz not null default now(),
   constraint event_saves_pkey primary key (user_id, topic_id)
 );
+
 create index if not exists event_saves_topic_id_idx
   on public.event_saves (topic_id);
 create index if not exists event_saves_user_id_created_at_idx
   on public.event_saves (user_id, created_at desc);
+
 alter table public.event_saves enable row level security;
+
 drop policy if exists event_saves_select_own on public.event_saves;
 create policy event_saves_select_own
   on public.event_saves
   for select
   to authenticated
   using (user_id = (select auth.uid()));
+
 -- Direct saves are allowed only by the owner and only on a visible non-draft
 -- topic. The forum_topics subquery is subject to its own RLS, and the explicit
 -- status check rejects a manager saving their own draft.
@@ -131,12 +140,14 @@ create policy event_saves_insert_own
         and t.status <> 'draft'
     )
   );
+
 drop policy if exists event_saves_delete_own on public.event_saves;
 create policy event_saves_delete_own
   on public.event_saves
   for delete
   to authenticated
   using (user_id = (select auth.uid()));
+
 drop policy if exists event_saves_require_allowed_identity on public.event_saves;
 create policy event_saves_require_allowed_identity
   on public.event_saves
@@ -145,12 +156,14 @@ create policy event_saves_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 revoke all on table public.event_saves from public, anon, authenticated;
 grant select, delete on table public.event_saves to authenticated;
 -- Column-level INSERT keeps created_at server-generated so a user cannot
 -- back/future-date saves to pin their own saved-events ordering.
 grant insert (user_id, topic_id) on table public.event_saves to authenticated;
 grant all on table public.event_saves to service_role;
+
 -- ===========================================================================
 -- 3. public.notifications
 -- ===========================================================================
@@ -175,6 +188,7 @@ create table if not exists public.notifications (
   constraint notifications_user_kind_topic_key
     unique (user_id, kind, topic_id)
 );
+
 create index if not exists notifications_user_id_created_at_idx
   on public.notifications (user_id, created_at desc);
 create index if not exists notifications_user_id_unread_idx
@@ -184,13 +198,16 @@ create index if not exists notifications_topic_id_idx
   on public.notifications (topic_id);
 create index if not exists notifications_society_id_idx
   on public.notifications (society_id);
+
 alter table public.notifications enable row level security;
+
 drop policy if exists notifications_select_own on public.notifications;
 create policy notifications_select_own
   on public.notifications
   for select
   to authenticated
   using (user_id = (select auth.uid()));
+
 drop policy if exists notifications_update_own_read_at on public.notifications;
 create policy notifications_update_own_read_at
   on public.notifications
@@ -198,6 +215,7 @@ create policy notifications_update_own_read_at
   to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
+
 drop policy if exists notifications_require_allowed_identity on public.notifications;
 create policy notifications_require_allowed_identity
   on public.notifications
@@ -206,12 +224,14 @@ create policy notifications_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 -- Inserts happen only through security definer triggers / RPCs. Authenticated
 -- users may read their own notifications and mark them read via read_at only.
 revoke all on table public.notifications from public, anon, authenticated;
 grant select on table public.notifications to authenticated;
 grant update (read_at) on table public.notifications to authenticated;
 grant all on table public.notifications to service_role;
+
 -- ===========================================================================
 -- 4. public.event_cohosts
 -- ===========================================================================
@@ -225,8 +245,10 @@ create table if not exists public.event_cohosts (
   created_at timestamptz not null default now(),
   constraint event_cohosts_pkey primary key (topic_id, society_id)
 );
+
 create index if not exists event_cohosts_society_id_idx
   on public.event_cohosts (society_id);
+
 -- Guard: only society-hosted events can have co-hosts, the primary host
 -- cannot be a co-host, a society cannot be added twice, and at most 5
 -- co-hosts are allowed. SECURITY DEFINER so the checks see the full table
@@ -287,13 +309,16 @@ begin
   return new;
 end;
 $$;
+
 revoke all on function public.guard_event_cohosts()
   from public, anon, authenticated;
+
 drop trigger if exists event_cohosts_guard on public.event_cohosts;
 create trigger event_cohosts_guard
   before insert or update on public.event_cohosts
   for each row
   execute function public.guard_event_cohosts();
+
 -- ===========================================================================
 -- Helper: public.can_manage_event(uuid)
 -- SECURITY DEFINER: author OR primary host owner/editor OR co-host society
@@ -330,9 +355,12 @@ as $$
         )
     );
 $$;
+
 revoke all on function public.can_manage_event(uuid) from public, anon;
 grant execute on function public.can_manage_event(uuid) to authenticated;
+
 alter table public.event_cohosts enable row level security;
+
 -- Co-host rows inherit draft visibility from forum_topics RLS.
 drop policy if exists event_cohosts_select_visible on public.event_cohosts;
 create policy event_cohosts_select_visible
@@ -346,6 +374,7 @@ create policy event_cohosts_select_visible
       where t.id = event_cohosts.topic_id
     )
   );
+
 -- Only the primary host's owner/editor can add co-hosts, and only as
 -- themselves (added_by = auth.uid()).
 drop policy if exists event_cohosts_insert_primary_manager on public.event_cohosts;
@@ -363,6 +392,7 @@ create policy event_cohosts_insert_primary_manager
         and public.is_society_manager(t.society_id)
     )
   );
+
 -- Only the primary host's owner/editor can remove co-hosts.
 drop policy if exists event_cohosts_delete_primary_manager on public.event_cohosts;
 create policy event_cohosts_delete_primary_manager
@@ -378,6 +408,7 @@ create policy event_cohosts_delete_primary_manager
         and public.is_society_manager(t.society_id)
     )
   );
+
 drop policy if exists event_cohosts_require_allowed_identity on public.event_cohosts;
 create policy event_cohosts_require_allowed_identity
   on public.event_cohosts
@@ -386,11 +417,13 @@ create policy event_cohosts_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 revoke all on table public.event_cohosts from public, anon, authenticated;
 grant select, delete on table public.event_cohosts to authenticated;
 grant insert (topic_id, society_id, added_by)
   on table public.event_cohosts to authenticated;
 grant all on table public.event_cohosts to service_role;
+
 -- ===========================================================================
 -- 5. Update forum_topics RLS: co-host managers can view drafts and edit
 -- ===========================================================================
@@ -408,6 +441,7 @@ create policy forum_topics_select_authenticated
     or author_id = (select auth.uid())
     or public.can_manage_event(id)
   );
+
 -- Use the security definer helper for both USING and WITH CHECK so the policy
 -- never embeds a subquery on event_cohosts (whose own SELECT policy reads
 -- forum_topics, which would otherwise form an RLS policy cycle). author_id
@@ -423,6 +457,7 @@ create policy forum_topics_update_author_or_society_manager
     public.can_manage_event(id)
     and (ends_at > now() or status in ('cancelled', 'completed'))
   );
+
 -- ===========================================================================
 -- 6. public.event_media + private Storage bucket `event-media`
 -- ===========================================================================
@@ -442,6 +477,7 @@ create table if not exists public.event_media (
   created_at timestamptz not null default now(),
   constraint event_media_storage_path_key unique (storage_path)
 );
+
 create index if not exists event_media_topic_position_idx
   on public.event_media (topic_id, position asc, created_at asc);
 -- One cover per topic, enforced by a partial unique index. The API keeps at
@@ -451,7 +487,9 @@ create unique index if not exists event_media_one_cover_per_topic_idx
   where is_cover;
 create index if not exists event_media_created_by_idx
   on public.event_media (created_by);
+
 alter table public.event_media enable row level security;
+
 -- Media is visible exactly when its topic is visible (draft topics are hidden
 -- from non-managers by forum_topics RLS).
 drop policy if exists event_media_select_visible on public.event_media;
@@ -466,12 +504,14 @@ create policy event_media_select_visible
       where t.id = event_media.topic_id
     )
   );
+
 drop policy if exists event_media_insert_editor on public.event_media;
 create policy event_media_insert_editor
   on public.event_media
   for insert
   to authenticated
   with check (public.can_manage_event(topic_id));
+
 drop policy if exists event_media_update_editor on public.event_media;
 create policy event_media_update_editor
   on public.event_media
@@ -479,12 +519,14 @@ create policy event_media_update_editor
   to authenticated
   using (public.can_manage_event(topic_id))
   with check (public.can_manage_event(topic_id));
+
 drop policy if exists event_media_delete_editor on public.event_media;
 create policy event_media_delete_editor
   on public.event_media
   for delete
   to authenticated
   using (public.can_manage_event(topic_id));
+
 drop policy if exists event_media_require_allowed_identity on public.event_media;
 create policy event_media_require_allowed_identity
   on public.event_media
@@ -493,12 +535,14 @@ create policy event_media_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 revoke all on table public.event_media from public, anon, authenticated;
 grant select, delete on table public.event_media to authenticated;
 grant insert (topic_id, storage_path, is_cover, position, created_by)
   on table public.event_media to authenticated;
 grant update (is_cover) on table public.event_media to authenticated;
 grant all on table public.event_media to service_role;
+
 -- Private Storage bucket for event cover/gallery uploads. Uploads go through
 -- the Flask API using the server-side secret key, so no storage.objects RLS
 -- policies are needed for browser clients. Guarded so local validation without
@@ -532,6 +576,7 @@ begin
   end if;
 end;
 $$;
+
 -- ===========================================================================
 -- 7. public.event_checkin_codes
 -- ===========================================================================
@@ -544,13 +589,16 @@ create table if not exists public.event_checkin_codes (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
 drop trigger if exists event_checkin_codes_set_updated_at
   on public.event_checkin_codes;
 create trigger event_checkin_codes_set_updated_at
   before update on public.event_checkin_codes
   for each row
   execute function public.touch_updated_at();
+
 alter table public.event_checkin_codes enable row level security;
+
 drop policy if exists event_checkin_codes_select_manager
   on public.event_checkin_codes;
 create policy event_checkin_codes_select_manager
@@ -558,6 +606,7 @@ create policy event_checkin_codes_select_manager
   for select
   to authenticated
   using (public.can_manage_event(topic_id));
+
 drop policy if exists event_checkin_codes_require_allowed_identity
   on public.event_checkin_codes;
 create policy event_checkin_codes_require_allowed_identity
@@ -567,12 +616,14 @@ create policy event_checkin_codes_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 -- No authenticated write privileges: codes are generated/rotated only via
 -- the security definer RPC get_event_checkin_code().
 revoke all on table public.event_checkin_codes
   from public, anon, authenticated;
 grant select on table public.event_checkin_codes to authenticated;
 grant all on table public.event_checkin_codes to service_role;
+
 -- ===========================================================================
 -- 8. public.event_checkins
 -- ===========================================================================
@@ -584,15 +635,19 @@ create table if not exists public.event_checkins (
   checked_in_at timestamptz not null default now(),
   constraint event_checkins_pkey primary key (topic_id, user_id)
 );
+
 create index if not exists event_checkins_user_id_idx
   on public.event_checkins (user_id);
+
 alter table public.event_checkins enable row level security;
+
 drop policy if exists event_checkins_select_own on public.event_checkins;
 create policy event_checkins_select_own
   on public.event_checkins
   for select
   to authenticated
   using (user_id = (select auth.uid()));
+
 drop policy if exists event_checkins_require_allowed_identity
   on public.event_checkins;
 create policy event_checkins_require_allowed_identity
@@ -602,10 +657,12 @@ create policy event_checkins_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 -- No authenticated write privileges: rows are created only by check_in_event().
 revoke all on table public.event_checkins from public, anon, authenticated;
 grant select on table public.event_checkins to authenticated;
 grant all on table public.event_checkins to service_role;
+
 -- ===========================================================================
 -- 9. public.event_feedback
 -- ===========================================================================
@@ -624,20 +681,25 @@ create table if not exists public.event_feedback (
   updated_at timestamptz not null default now(),
   constraint event_feedback_pkey primary key (topic_id, user_id)
 );
+
 create index if not exists event_feedback_user_id_idx
   on public.event_feedback (user_id);
+
 drop trigger if exists event_feedback_set_updated_at on public.event_feedback;
 create trigger event_feedback_set_updated_at
   before update on public.event_feedback
   for each row
   execute function public.touch_updated_at();
+
 alter table public.event_feedback enable row level security;
+
 drop policy if exists event_feedback_select_own on public.event_feedback;
 create policy event_feedback_select_own
   on public.event_feedback
   for select
   to authenticated
   using (user_id = (select auth.uid()));
+
 drop policy if exists event_feedback_require_allowed_identity
   on public.event_feedback;
 create policy event_feedback_require_allowed_identity
@@ -647,11 +709,13 @@ create policy event_feedback_require_allowed_identity
   to authenticated
   using (public.auth_identity_allowed())
   with check (public.auth_identity_allowed());
+
 -- No authenticated write privileges: rows are written only by
 -- set_event_feedback() after validating the check-in and event end.
 revoke all on table public.event_feedback from public, anon, authenticated;
 grant select on table public.event_feedback to authenticated;
 grant all on table public.event_feedback to service_role;
+
 -- ===========================================================================
 -- 10. RPC: event_save_summaries(uuid[]) / set_event_save(uuid, boolean)
 -- ===========================================================================
@@ -698,8 +762,10 @@ begin
   ) d;
 end;
 $$;
+
 revoke all on function public.event_save_summaries(uuid[]) from public, anon;
 grant execute on function public.event_save_summaries(uuid[]) to authenticated;
+
 create or replace function public.set_event_save(p_topic_id uuid, p_saved boolean)
 returns table (
   topic_id uuid,
@@ -768,8 +834,10 @@ begin
          v_count as save_count;
 end;
 $$;
+
 revoke all on function public.set_event_save(uuid, boolean) from public, anon;
 grant execute on function public.set_event_save(uuid, boolean) to authenticated;
+
 -- ===========================================================================
 -- 11. Notification trigger functions + triggers on public.forum_topics
 -- ===========================================================================
@@ -814,13 +882,16 @@ begin
   return null;
 end;
 $$;
+
 revoke all on function public.notify_society_new_event()
   from public, anon, authenticated;
+
 drop trigger if exists forum_topics_notify_new_event on public.forum_topics;
 create trigger forum_topics_notify_new_event
   after insert or update of status on public.forum_topics
   for each row
   execute function public.notify_society_new_event();
+
 create or replace function public.notify_event_lifecycle_change()
 returns trigger
 language plpgsql
@@ -870,14 +941,17 @@ begin
   return null;
 end;
 $$;
+
 revoke all on function public.notify_event_lifecycle_change()
   from public, anon, authenticated;
+
 drop trigger if exists forum_topics_notify_lifecycle on public.forum_topics;
 create trigger forum_topics_notify_lifecycle
   after update of starts_at, ends_at, status
   on public.forum_topics
   for each row
   execute function public.notify_event_lifecycle_change();
+
 -- ===========================================================================
 -- 12. RPC: generate_event_reminders() for auth.uid()
 -- Inserts event_reminder for saved events or going (not waitlisted) RSVPs
@@ -925,8 +999,10 @@ begin
   return v_inserted;
 end;
 $$;
+
 revoke all on function public.generate_event_reminders() from public, anon;
 grant execute on function public.generate_event_reminders() to authenticated;
+
 -- ===========================================================================
 -- 13. RPC: record_topic_view(uuid)
 -- Best-effort increment for non-draft topics. No per-user view rows; drafts
@@ -955,8 +1031,10 @@ begin
     and t.status <> 'draft';
 end;
 $$;
+
 revoke all on function public.record_topic_view(uuid) from public, anon;
 grant execute on function public.record_topic_view(uuid) to authenticated;
+
 -- ===========================================================================
 -- 14. RPC: get_event_checkin_code(uuid, boolean default false)
 -- Manager/author only. rotate=true generates/rotates a six-digit code.
@@ -1023,10 +1101,12 @@ begin
   return v_code;
 end;
 $$;
+
 revoke all on function public.get_event_checkin_code(uuid, boolean)
   from public, anon;
 grant execute on function public.get_event_checkin_code(uuid, boolean)
   to authenticated;
+
 -- ===========================================================================
 -- 15. RPC: check_in_event(uuid, text)
 -- Published/rescheduled events only, within starts_at - 30 minutes to
@@ -1110,8 +1190,10 @@ begin
   return query select v_checked_at, true;
 end;
 $$;
+
 revoke all on function public.check_in_event(uuid, text) from public, anon;
 grant execute on function public.check_in_event(uuid, text) to authenticated;
+
 -- ===========================================================================
 -- 16. RPC: event_checkin_summaries(uuid[])
 -- ===========================================================================
@@ -1158,10 +1240,12 @@ begin
   ) d;
 end;
 $$;
+
 revoke all on function public.event_checkin_summaries(uuid[])
   from public, anon;
 grant execute on function public.event_checkin_summaries(uuid[])
   to authenticated;
+
 -- ===========================================================================
 -- 17. RPC: set_event_feedback(uuid, integer, text)
 -- Requires own check-in row and an ended event (now >= ends_at).
@@ -1265,10 +1349,12 @@ begin
     and f.user_id = v_uid;
 end;
 $$;
+
 revoke all on function public.set_event_feedback(uuid, integer, text)
   from public, anon;
 grant execute on function public.set_event_feedback(uuid, integer, text)
   to authenticated;
+
 -- ===========================================================================
 -- 18. RPC: event_feedback_summaries(uuid[])
 -- ===========================================================================
@@ -1335,10 +1421,12 @@ begin
   ) d;
 end;
 $$;
+
 revoke all on function public.event_feedback_summaries(uuid[])
   from public, anon;
 grant execute on function public.event_feedback_summaries(uuid[])
   to authenticated;
+
 -- ===========================================================================
 -- 19. RPC: event_feedback_list(uuid)
 -- Manager/author (including co-host managers) only; no emails exposed.
@@ -1395,8 +1483,10 @@ begin
   order by f.created_at asc, f.user_id asc;
 end;
 $$;
+
 revoke all on function public.event_feedback_list(uuid) from public, anon;
 grant execute on function public.event_feedback_list(uuid) to authenticated;
+
 -- ===========================================================================
 -- 20. RPC: society_analytics(uuid)
 -- Society owner/editor only; primary-hosted and co-hosted events, ordered by
@@ -1595,13 +1685,16 @@ begin
   return v_result;
 end;
 $$;
+
 revoke all on function public.society_analytics(uuid) from public, anon;
 grant execute on function public.society_analytics(uuid) to authenticated;
+
 -- ===========================================================================
 -- 21. Recreate public.event_attendees(uuid) with check-in fields and
 -- co-host manager permission. Drop first because the return type changes.
 -- ===========================================================================
 drop function if exists public.event_attendees(uuid);
+
 create function public.event_attendees(p_topic_id uuid)
 returns table (
   user_id uuid,
@@ -1662,7 +1755,9 @@ begin
   order by r.created_at asc, r.user_id asc;
 end;
 $$;
+
 revoke all on function public.event_attendees(uuid) from public, anon;
 grant execute on function public.event_attendees(uuid) to authenticated;
+
 -- Refresh PostgREST's schema cache so the new tables/columns/RPCs are visible.
 notify pgrst, 'reload schema';

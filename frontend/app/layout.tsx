@@ -7,11 +7,12 @@ import {
 import type { ReactNode } from "react";
 
 import { AuthProvider } from "@/components/AuthProvider";
+import { PageFrame } from "@/components/PageFrame";
 import { SheetMotion } from "@/components/SheetMotion";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
-import { DESK_FRAME, SHEET, SKIP_LINK } from "@/lib/styles";
+import { SKIP_LINK } from "@/lib/styles";
 import "./globals.css";
 
 const mastheadFont = UnifrakturMaguntia({
@@ -50,34 +51,6 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-function NewspaperRail({
-  label,
-  reverse = false,
-}: {
-  label: string;
-  reverse?: boolean;
-}) {
-  return (
-    <aside
-      aria-hidden="true"
-      className="hidden w-10 shrink-0 flex-col items-center justify-between border-x border-ink/25 py-8 xl:flex"
-    >
-      <span className="size-2 bg-stamp" />
-      <span
-        className={`[writing-mode:vertical-rl] [text-orientation:mixed] font-body text-xs font-bold uppercase tracking-[0.12em] text-faded ${
-          reverse ? "rotate-180" : ""
-        }`}
-      >
-        {label}
-      </span>
-      <span className="h-16 w-px bg-ink/35" />
-      <span className="grid size-8 place-items-center border border-ink font-masthead text-xl text-stamp">
-        C
-      </span>
-    </aside>
-  );
-}
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
@@ -90,18 +63,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <a href="#main" className={SKIP_LINK}>
               Skip to main content
             </a>
-            <div className={`${DESK_FRAME} paper-grain`}>
-              <NewspaperRail label="The Campus Chronicle" />
-              <div className={SHEET}>
-                <SiteHeader />
-                <SheetMotion>{children}</SheetMotion>
-                <SiteFooter />
-              </div>
-              <NewspaperRail
-                label="NSUT Dwarka · Map · Events · Notices"
-                reverse
-              />
-            </div>
+            <PageFrame>
+              <SiteHeader />
+              <SheetMotion>{children}</SheetMotion>
+              <SiteFooter />
+            </PageFrame>
           </SmoothScrollProvider>
         </AuthProvider>
       </body>

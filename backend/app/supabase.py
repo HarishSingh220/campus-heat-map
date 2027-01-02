@@ -39,8 +39,75 @@ class SupabaseClient:
 
     @staticmethod
     def _map_error(status: int, payload) -> ApiError:
-        pg_code = payload.get("code") if isinstance(payload, dict) else None
+        pg_code = None
+        message = None
+        if isinstance(payload, dict):
+            pg_code = payload.get("code")
+            message = payload.get("message")
 
+        rpc_messages = {
+            "event_full": ("event_full", "This event is full.", 409),
+            "event_closed": ("event_closed", "This event is closed.", 409),
+            "topic_not_found": ("topic_not_found", "Topic not found.", 404),
+            "society_not_found": ("society_not_found", "Society not found.", 404),
+            "forbidden": (
+                "forbidden",
+                "You do not have permission to perform this action.",
+                403,
+            ),
+            "invalid_status": (
+                "validation_error",
+                "status: Must be one of going, interested or not_going.",
+                422,
+            ),
+            "topic_not_saveable": (
+                "topic_not_saveable",
+                "Only published events can be saved.",
+                409,
+            ),
+            "invalid_checkin_code": (
+                "invalid_checkin_code",
+                "That check-in code is not correct.",
+                422,
+            ),
+            "checkin_closed": (
+                "checkin_closed",
+                "Check-in is not open for this event.",
+                409,
+            ),
+            "event_not_open": (
+                "event_not_open",
+                "This event is closed.",
+                409,
+            ),
+            "not_checked_in": (
+                "not_checked_in",
+                "Only checked-in attendees can leave feedback.",
+                403,
+            ),
+            "event_not_ended": (
+                "event_not_ended",
+                "Feedback opens after the event ends.",
+                409,
+            ),
+            "cohost_invalid": (
+                "cohost_invalid",
+                "This society cannot be added as a co-host.",
+                409,
+            ),
+            "invalid_input": (
+                "validation_error",
+                "Validation failed.",
+                422,
+            ),
+        }
+        if isinstance(message, str) and message in rpc_messages:
+            code, msg, err_status = rpc_messages[message]
+            return ApiError(code, msg, err_status)
+        if pg_code == "P0002":
+            return ApiError("not_found", "Resource not found.", 404)
+        if pg_code == "23505":
+            return ApiError("conflict", "Resource already exists.", 409)
         if pg_code == "PGRST116" or status == 404:
             return ApiError("not_found", "Resource not found.", 404)
         if status in (401, 403):
@@ -208,7 +275,7 @@ def get_client() -> SupabaseClient:
 
 
 def close_client() -> None:
-    for key in ("_supabase_client", "_supabase_admin_client"):
+    for key in ("_supabase_client", "_supabase_admin_client", "_storage_client"):
         client = g.pop(key, None)
         if client is not None and hasattr(client, "close"):
             try:
