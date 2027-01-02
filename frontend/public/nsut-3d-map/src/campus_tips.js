@@ -12,7 +12,7 @@ export const CAMPUS_TIMINGS = {
     morning: 'Morning: 6:00 AM – 9:00 AM',
     evening: 'Evening: 4:00 PM – 8:00 PM',
     offDays: 'Closed: Sundays & University Holidays',
-    note: 'Two campus gyms: ground floor below Central Library & Sports Complex Gym (below Indoor Hall).'
+    note: 'Campus gym is located on the ground floor below Central Library.'
   }
 };
 
@@ -64,21 +64,21 @@ export const CAMPUS_TIPS = [
     badge: 'TIMINGS',
     title: 'Campus Gym Timings & Off Days',
     summary: `${CAMPUS_TIMINGS.gym.morning} · ${CAMPUS_TIMINGS.gym.evening}. ${CAMPUS_TIMINGS.gym.offDays}. ${CAMPUS_TIMINGS.gym.note}`,
-    x: 251,
-    z: 323,
+    x: 102,
+    z: 74,
     dist: 320,
-    locationLabel: 'Sports Complex Gym'
+    locationLabel: 'Gym (Below Library)'
   },
   {
     id: 'haunted-lane',
     category: 'hidden',
     badge: 'EXPLORE',
-    title: 'Haunted Lane (Witch’s Lane) — Go With a Group!',
-    summary: 'The secluded tree-lined lane wrapping around the Sports Ground, Cricket Field, Track & Courts down toward Saraswati Hostel (GH) gets eerie and dark after sunset. Best explored with friends!',
-    x: 292,
-    z: 332,
-    dist: 360,
-    locationLabel: 'Haunted Lane (Sports → Saraswati GH)'
+    title: 'Witch’s Lane (Haunted Lane) — Go With a Group!',
+    summary: 'The secluded tree-lined perimeter road wrapping all the way around the entire Sports Complex (Cricket Ground, Courts & Running Track). Gets dark and eerie after sunset — best explored with friends!',
+    x: 376.5,
+    z: 206.5,
+    dist: 480,
+    locationLabel: 'Witch’s Lane (Sports Complex Perimeter Road)'
   },
   {
     id: 'food-nescafe',

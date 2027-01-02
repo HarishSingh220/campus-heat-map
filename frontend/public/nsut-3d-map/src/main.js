@@ -16,6 +16,7 @@ import {
   GRID_SIZE,
   GRID_SQUARES,
   ENRICHED_BUILDINGS,
+  WITCHES_LANE_LOOP,
   getBlockInfo,
   getSquareAt,
   searchCampus
@@ -163,11 +164,10 @@ const LANDMARK_PINS = [
   { id: 'flower-nursery', label: 'Flower Nursery & Hydroponics Polyhouses', x: 51.5, z: 397.5, y: 10, icon: 'sport', cls: 'pin-green' },
   { id: 'daedalus', label: 'Team Daedalus Racing Garage & Solar Lab', x: 112.2, z: -29.7, y: 12, icon: 'grad', cls: 'pin-blue' },
   { id: 'monkey-zone', label: 'Monkey Alert Zone (North Gate / Hostels)', x: -415, z: -278, y: 11, icon: 'warn', cls: 'pin-gold' },
-  { id: 'haunted-lane', label: 'Haunted Lane (Witch’s Lane · Go with Group)', x: 292, z: 332, y: 10, icon: 'ghost', cls: 'pin-dark' },
+  { id: 'haunted-lane', label: 'Witch’s Lane (Haunted Lane · Sports Complex Loop Road)', x: 376.5, z: 206.5, y: 10, icon: 'ghost', cls: 'pin-dark' },
   { id: 'fountain', label: 'Central Fountain Quad', x: -23, z: 82, y: 8, icon: 'sport', cls: 'pin-teal' },
   { id: 'library', label: 'Central Library, SAC & Gym', x: 96, z: 48, y: 25, icon: 'book', cls: 'pin-teal' },
   { id: 'lib-gym', label: 'Gym (Below Library)', x: 102, z: 74, y: 8, icon: 'sport', cls: 'pin-green' },
-  { id: 'sports-gym', label: 'Sports Complex Gym', x: 251, z: 323, y: 9, icon: 'sport', cls: 'pin-green' },
   { id: 'block4', label: 'Block-4 (ECE & BT)', x: -55, z: 150, y: 20, icon: 'grad', cls: 'pin-blue' },
   { id: 'block5', label: 'Block-5 (COE & IT)', x: 42, z: 118, y: 20, icon: 'grad', cls: 'pin-blue' },
   { id: 'block6', label: 'Block-6 (ICE & MPAE)', x: -38, z: 29, y: 20, icon: 'grad', cls: 'pin-blue' },
@@ -821,6 +821,22 @@ function initMap() {
       buildRoadGeo(footpaths, (r) => Math.max(1.8, r.w * 0.85), 0.39),
       new THREE.MeshBasicMaterial({ color: PALETTE.footway })
     ));
+  }
+
+  // Witch's Lane (Haunted Lane) — subtle highlighted dashed route overlay along the full Sports Complex perimeter loop road!
+  if (WITCHES_LANE_LOOP.length >= 2) {
+    scene.add(new THREE.Mesh(
+      buildRoadGeo([{ w: 5.8, pts: WITCHES_LANE_LOOP }], () => 5.6, 0.40),
+      new THREE.MeshBasicMaterial({ color: '#7c3aed', transparent: true, opacity: 0.24, depthWrite: false })
+    ));
+    const lanePts = WITCHES_LANE_LOOP.map(([x, z]) => new THREE.Vector3(x, 0.48, z));
+    const laneGeo = new THREE.BufferGeometry().setFromPoints(lanePts);
+    const laneLine = new THREE.Line(
+      laneGeo,
+      new THREE.LineDashedMaterial({ color: '#a855f7', dashSize: 6, gapSize: 4 })
+    );
+    laneLine.computeLineDistances();
+    scene.add(laneLine);
   }
 
   if (highways.length) {
@@ -1939,7 +1955,8 @@ function initMap() {
     { short: 'Nescii Lawn 2', x: -242, y: 3, z: 166, major: true, forceShow: true },
     { short: 'Shaheed Vatika', x: -236, y: 5, z: 224, major: true, forceShow: false, offsetY: 16 },
     { short: 'Maatr Van', x: -56, y: 4, z: -380, major: true, forceShow: false },
-    { short: 'Staff Quarters Ground', x: -26, y: 4, z: -254, major: false, forceShow: false }
+    { short: 'Staff Quarters Ground', x: -26, y: 4, z: -254, major: false, forceShow: false },
+    { short: "Witch's Lane (Haunted Lane)", x: 376.5, y: 6, z: 206.5, major: true, forceShow: false, offsetY: 16 }
   ];
 
   const PRIORITY_IDS = new Set(['w952148762', 'w352511730', 'sat_mother_dairy_safal', 'sat_nursery_polyhouse']);
@@ -1949,7 +1966,7 @@ function initMap() {
   });
 
   const blockLabelEls = [
-    ...orderedBuildings.map((b) => {
+    ...orderedBuildings.filter((b) => !LOW_STAND_IDS.has(b.id)).map((b) => {
       const el = document.createElement('div');
       el.className = b.info.major ? 'block-tag' : 'block-tag is-minor';
       el.textContent = b.info.short;

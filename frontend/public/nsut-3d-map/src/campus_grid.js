@@ -9,7 +9,8 @@ import {
 import { EXTRA_BUILDINGS } from './campus_vegetation.js';
 
 export const GRID_SIZE = 18; // 18m × 18m (~324 m², ~1/8th the area of 50m × 50m) — precise campus blocks & rooms
-export const ALL_BUILDINGS = [...EXACT_BUILDINGS, ...EXTRA_BUILDINGS];
+const REMOVED_OSM_IDS = new Set(['w1178355675', 'w1178355676']); // No standalone buildings in Sports Complex
+export const ALL_BUILDINGS = [...EXACT_BUILDINGS.filter((b) => !REMOVED_OSM_IDS.has(b.id)), ...EXTRA_BUILDINGS];
 
 // Explicit proper names for every single building in ALL_BUILDINGS (aligned with 2027 Google Maps + OSM + NSUT The Map)
 export const BLOCK_NAME_OVERRIDES = {
@@ -78,8 +79,6 @@ export const BLOCK_NAME_OVERRIDES = {
   w984175159:  { name: 'Sports Pavilion — Central Stand', short: 'Central Stand', major: false },
   w984175161:  { name: 'Track Finish Pavilion Box', short: 'Finish Box', major: false },
   w984175160:  { name: 'Sports Pavilion — South Stand', short: 'South Stand', major: false },
-  w1178355676: { name: 'Indoor Sports Hall & Pavilion', short: 'Indoor Hall', major: true },
-  w1178355675: { name: 'Sports Complex Gym', short: 'Sports Gym', major: true },
   w952398078:  { name: 'Faculty Housing — North Block A', short: 'Faculty Block A', major: true },
   w952398079:  { name: 'Faculty Housing — North Block B', short: 'Faculty Block B', major: false },
   w351081640:  { name: 'Faculty Residence F-1 (Park 3)', short: 'Faculty F-1', major: false },
@@ -190,10 +189,34 @@ const OPEN_LANDMARKS = [
   { name: 'Faculty Park 2', x: -192, z: 326, r: 28 },
   { name: 'Faculty Park 3', x: -118, z: 306, r: 32 },
   { name: 'Gym (Below Library)', x: 102, z: 74, r: 24 },
-  { name: 'Sports Complex Gym', x: 251, z: 323, r: 24 },
-  { name: 'Haunted Lane (Witch’s Lane)', x: 292, z: 332, r: 42 },
   { name: 'Monkey Alert Zone (North Gate)', x: -415, z: -278, r: 40 }
 ];
+
+// Full perimeter ring road around the entire Sports Complex (exact OSM loop h951821834 + west spine)
+export const WITCHES_LANE_LOOP = [
+  [252.7, 387.8], [344.7, 362.9], [352.0, 357.9], [355.5, 349.8],
+  [397.6, 63.7], [397.8, 58.4], [397.1, 52.8], [395.8, 48.2],
+  [394.2, 44.0], [390.7, 35.2], [386.0, 26.7], [380.5, 17.7],
+  [375.0, 10.5], [365.5, 1.3], [353.5, -7.8], [340.3, -15.0],
+  [326.2, -19.2], [311.1, -21.4], [302.3, -21.5], [285.9, -18.9],
+  [271.1, -14.3], [256.7, -6.5], [244.8, 2.4], [234.0, 14.5],
+  [223.0, 34.2], [217.2, 39.5], [208.7, 42.1], [155.1, 50.4],
+  [158.1, 60.9], [190.1, 173.1], [197.9, 200.4], [205.9, 227.9],
+  [211.7, 247.8], [245.4, 363.1], [252.7, 387.8]
+];
+
+function distToPolyline(px, pz, pts) {
+  let best = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const dx = bx - ax, dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    const t = l2 < 1e-6 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2));
+    const d = Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+    if (d < best) best = d;
+  }
+  return best;
+}
 
 function cardinalSuffix(dx, dz) {
   const adx = Math.abs(dx), adz = Math.abs(dz);
@@ -264,6 +287,9 @@ function buildCampusGrid() {
       } else if (blocks.length) {
         baseLabel = blocks[0].info.short;
         refX = blocks[0].cx; refZ = blocks[0].cz;
+      } else if (distToPolyline(cx, cz, WITCHES_LANE_LOOP) <= 13) {
+        baseLabel = "Witch's Lane (Haunted Lane)";
+        refX = 300; refZ = 175;
       } else {
         // Check open landmarks
         let bestLm = null, bestD = Infinity;
