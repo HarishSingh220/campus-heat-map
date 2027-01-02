@@ -61,10 +61,83 @@ import type {
   UserResponse,
 } from "@/lib/types";
 
-const API_URL = (
-  process.env.NEXT_PUBLIC_API_URL ??
-  (process.env.NODE_ENV === "development" ? "http://localhost:5000" : "")
-).replace(/\/+$/, "");
+const LOCAL_API_URL = "http://localhost:5000";
+
+// Full 127.0.0.0/8 IPv4 loopback range with valid octets (0–255).
+const IPV4_LOOPBACK_PATTERN =
+  /^127(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+
+function isLoopbackHostname(hostname: string): boolean {
+  const host = hostname.trim().toLowerCase();
+  return (
+    host === "localhost" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    host === "0.0.0.0" ||
+    IPV4_LOOPBACK_PATTERN.test(host)
+  );
+}
+
+function isLoopbackApiUrl(url: string): boolean {
+  try {
+    return isLoopbackHostname(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve the API base URL at request time.
+ *
+ * - `configuredRaw` is the build-time `NEXT_PUBLIC_API_URL` (may be undefined).
+ * - `pageHostname` is `window.location.hostname` in the browser, undefined on SSR.
+ *
+ * Rules:
+ * - Explicit `""` forces same-origin `/api` (`""`) everywhere (preserves `??` semantics).
+ * - Whitespace-only values are treated as unset, so a stray blank env in local dev
+ *   still falls back to the local API.
+ * - A loopback configured URL (localhost / ::1 / [::1] / 0.0.0.0 / 127.0.0.0/8) is kept on
+ *   loopback pages and during SSR, but ignored on any non-loopback page so a hosted
+ *   build never calls a localhost URL baked in at build time.
+ * - A non-loopback configured URL (or unparseable value) is used as-is on any host.
+ * - Unset: localhost pages use the local Flask API, hosted pages use same-origin `/api`;
+ *   without a page hostname (SSR/build), development uses the local API and production
+ *   returns `""`.
+ */
+export function resolveApiBaseUrl(
+  configuredRaw: string | undefined,
+  pageHostname?: string,
+): string {
+  if (configuredRaw === undefined) {
+    if (pageHostname === undefined) {
+      return process.env.NODE_ENV === "development" ? LOCAL_API_URL : "";
+    }
+    return isLoopbackHostname(pageHostname) ? LOCAL_API_URL : "";
+  }
+
+  const configured = configuredRaw.trim();
+  if (configured === "") {
+    if (configuredRaw === "") return "";
+    return resolveApiBaseUrl(undefined, pageHostname);
+  }
+
+  const normalized = configured.replace(/\/+$/, "");
+  if (
+    isLoopbackApiUrl(normalized) &&
+    pageHostname !== undefined &&
+    !isLoopbackHostname(pageHostname)
+  ) {
+    return "";
+  }
+  return normalized;
+}
+
+/** Resolve the API base URL lazily for the current page. */
+function apiBaseUrl(): string {
+  const pageHostname =
+    typeof window !== "undefined" ? window.location.hostname : undefined;
+  return resolveApiBaseUrl(process.env.NEXT_PUBLIC_API_URL, pageHostname);
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -165,7 +238,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
       method,
       headers,
       body: payload,
@@ -356,7 +429,7 @@ export async function downloadIcs(topicId: string): Promise<string> {
   let response: Response;
   try {
     response = await fetch(
-      `${API_URL}/api/forum/topics/${encodeURIComponent(topicId)}/calendar.ics`,
+      `${apiBaseUrl()}/api/forum/topics/${encodeURIComponent(topicId)}/calendar.ics`,
       { headers, cache: "no-store" },
     );
   } catch {
@@ -853,7 +926,10 @@ async function downloadAuthenticatedFile(
   };
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { headers, cache: "no-store" });
+    response = await fetch(`${apiBaseUrl()}${path}`, {
+      headers,
+      cache: "no-store",
+    });
   } catch {
     throw new ApiError(
       0,

@@ -2,6 +2,12 @@ import pytest
 import requests
 
 from app import create_app
+from app.config import (
+    DEFAULT_WEB_ORIGIN,
+    normalize_web_origin,
+    normalize_web_origins,
+    resolve_web_origins,
+)
 from app.errors import ApiError
 from app.extensions import limiter
 from app.supabase import SupabaseClient
@@ -158,6 +164,289 @@ def test_web_origin_wildcard_or_empty_falls_back_to_localhost(value):
     assert preflight.headers.get("Access-Control-Allow-Origin") == "http://localhost:3000"
     evil = test_client.get("/api/health", headers={"Origin": "http://evil.example"})
     assert evil.headers.get("Access-Control-Allow-Origin") is None
+
+
+@pytest.fixture(autouse=True)
+def _clear_vercel_environment(monkeypatch):
+    for name in (
+        "VERCEL",
+        "VERCEL_PROJECT_PRODUCTION_URL",
+        "VERCEL_BRANCH_URL",
+        "VERCEL_URL",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _preflight_allow_origin(test_client, origin):
+    response = test_client.options(
+        "/api/me",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "Authorization",
+        },
+    )
+    assert response.status_code in (200, 204)
+    return response.headers.get("Access-Control-Allow-Origin")
+
+
+def test_web_origin_comma_separated_allows_each_and_rejects_other():
+    app = _make_origin_app(
+        "http://localhost:3000, https://campus-heat-map.vercel.app"
+    )
+    assert app.config["WEB_ORIGINS"] == [
+        "http://localhost:3000",
+        "https://campus-heat-map.vercel.app",
+    ]
+    assert app.config["WEB_ORIGIN"] == "http://localhost:3000"
+    test_client = app.test_client()
+    for origin in (
+        "http://localhost:3000",
+        "https://campus-heat-map.vercel.app",
+    ):
+        assert _preflight_allow_origin(test_client, origin) == origin
+    evil = test_client.get("/api/health", headers={"Origin": "http://evil.example"})
+    assert evil.headers.get("Access-Control-Allow-Origin") is None
+
+
+def test_normalize_web_origins_strips_whitespace_trailing_slash_and_dedupes():
+    assert normalize_web_origins(
+        "  http://localhost:3000/ , https://campus-heat-map.vercel.app/ , "
+        "http://localhost:3000 "
+    ) == ["http://localhost:3000", "https://campus-heat-map.vercel.app"]
+    assert normalize_web_origins(
+        [
+            " https://campus-heat-map.vercel.app/ ",
+            "https://campus-heat-map.vercel.app",
+            "http://localhost:3000/",
+        ]
+    ) == ["https://campus-heat-map.vercel.app", "http://localhost:3000"]
+    assert (
+        normalize_web_origin("http://localhost:3000/, https://example.com")
+        == "http://localhost:3000"
+    )
+
+
+def test_normalize_web_origins_drops_wildcards_and_malformed_entries():
+    value = (
+        "https://*, http://localhost:3000, not-a-url, "
+        "https://example.com/path, https://user:pass@example.com, "
+        "https://example.com?x=1, https://example.com#frag, "
+        "ftp://example.com, https://exa mple.com, https://example.com:99999, "
+        "https://exa\tmple.com"
+    )
+    assert normalize_web_origins(value) == ["http://localhost:3000"]
+    assert normalize_web_origins(
+        "https://*, not-a-url, ftp://example.com, https://example.com/path"
+    ) == [DEFAULT_WEB_ORIGIN]
+
+
+@pytest.mark.parametrize(
+    "rejected",
+    [
+        "http://[::1]:3000",
+        "https://[2001:db8::1]",
+        "https://exa(m)ple.com",
+        "https://exa)mple.com",
+        "https://exa\\mple.com",
+        "https://exa[m]ple.com",
+        "https://exa^mple.com",
+        "https://exa$mple.com",
+        "https://exa+ple.com",
+        "https://exa|ple.com",
+        "https://exa_ple.com",
+        "https://exa{m}ple.com",
+        "https://-example.com",
+        "https://example-.com",
+        "https://example..com",
+        "https://example.com.",
+    ],
+)
+def test_normalize_web_origins_rejects_non_literal_hosts(rejected):
+    assert normalize_web_origins(rejected) == [DEFAULT_WEB_ORIGIN]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("http://localhost:3000", "http://localhost:3000"),
+        (
+            "https://campus-heat-map.vercel.app",
+            "https://campus-heat-map.vercel.app",
+        ),
+        ("HTTPS://Campus-Heat-Map.Vercel.App", "https://campus-heat-map.vercel.app"),
+        ("http://127.0.0.1:3000", "http://127.0.0.1:3000"),
+        ("http://10.0.0.5", "http://10.0.0.5"),
+        ("http://localhost:80", "http://localhost"),
+        ("https://campus-heat-map.vercel.app:443", "https://campus-heat-map.vercel.app"),
+        ("http://localhost:3000/", "http://localhost:3000"),
+        (
+            "https://campus-heat-map.vercel.app:8443",
+            "https://campus-heat-map.vercel.app:8443",
+        ),
+    ],
+)
+def test_normalize_web_origins_accepts_literal_hosts_and_drops_default_port(
+    value, expected
+):
+    assert normalize_web_origins(value) == [expected]
+
+
+def test_non_literal_origins_never_reach_flask_cors():
+    app = _make_origin_app(
+        "http://[::1]:3000, https://exa(m)ple.com, https://exa\\mple.com, "
+        "https://campus-heat-map.vercel.app:443, http://127.0.0.1:3000"
+    )
+    assert app.config["WEB_ORIGINS"] == [
+        "https://campus-heat-map.vercel.app",
+        "http://127.0.0.1:3000",
+    ]
+    assert app.config["WEB_ORIGIN"] == "https://campus-heat-map.vercel.app"
+    test_client = app.test_client()
+    for origin in app.config["WEB_ORIGINS"]:
+        assert _preflight_allow_origin(test_client, origin) == origin
+    for rejected in (
+        "http://[::1]:3000",
+        "https://exa(m)ple.com",
+        "https://exa\\mple.com",
+        "https://campus-heat-map.vercel.app:443",
+    ):
+        response = test_client.get("/api/health", headers={"Origin": rejected})
+        assert response.headers.get("Access-Control-Allow-Origin") is None
+
+
+def test_vercel_env_origins_reject_non_literal_hosts():
+    assert resolve_web_origins(
+        "http://localhost:3000",
+        environ={
+            "VERCEL": "1",
+            "VERCEL_PROJECT_PRODUCTION_URL": "[::1]:3000",
+            "VERCEL_BRANCH_URL": "exa(m)ple.vercel.app",
+            "VERCEL_URL": "exa\\mple.vercel.app",
+        },
+    ) == ["http://localhost:3000"]
+    assert resolve_web_origins(
+        "http://localhost:3000",
+        environ={
+            "VERCEL": "1",
+            "VERCEL_PROJECT_PRODUCTION_URL": "campus-heat-map.vercel.app",
+            "VERCEL_URL": "preview-abc123.vercel.app:443",
+        },
+    ) == [
+        "http://localhost:3000",
+        "https://campus-heat-map.vercel.app",
+        "https://preview-abc123.vercel.app",
+    ]
+
+
+def test_mixed_valid_and_invalid_web_origins_keeps_only_valid():
+    app = _make_origin_app(
+        "https://*, https://campus-heat-map.vercel.app, not-a-url"
+    )
+    assert app.config["WEB_ORIGINS"] == ["https://campus-heat-map.vercel.app"]
+    test_client = app.test_client()
+    assert (
+        _preflight_allow_origin(test_client, "https://campus-heat-map.vercel.app")
+        == "https://campus-heat-map.vercel.app"
+    )
+    for rejected in (
+        "http://localhost:3000",
+        "https://evil.example",
+        "https://anything.vercel.app",
+    ):
+        response = test_client.get(
+            "/api/health", headers={"Origin": rejected}
+        )
+        assert response.headers.get("Access-Control-Allow-Origin") is None
+
+
+def test_vercel_env_origins_are_added_when_vercel_is_truthy(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv(
+        "VERCEL_PROJECT_PRODUCTION_URL", "campus-heat-map.vercel.app"
+    )
+    monkeypatch.setenv("VERCEL_BRANCH_URL", "git-jivesh-campus.vercel.app")
+    monkeypatch.setenv("VERCEL_URL", "abc123-campus.vercel.app")
+    app = create_app(
+        {
+            "TESTING": True,
+            "SUPABASE_URL": "https://test-project.supabase.co",
+            "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_test",
+            # A mistaken local origin on Vercel must not remove Vercel hosts.
+            "WEB_ORIGIN": "http://localhost:3000",
+            "RATELIMIT_ENABLED": False,
+        }
+    )
+    expected = [
+        "http://localhost:3000",
+        "https://campus-heat-map.vercel.app",
+        "https://git-jivesh-campus.vercel.app",
+        "https://abc123-campus.vercel.app",
+    ]
+    assert app.config["WEB_ORIGINS"] == expected
+    assert app.config["WEB_ORIGIN"] == "http://localhost:3000"
+    test_client = app.test_client()
+    for origin in expected:
+        assert _preflight_allow_origin(test_client, origin) == origin
+    evil = test_client.get(
+        "/api/health", headers={"Origin": "https://evil.example"}
+    )
+    assert evil.headers.get("Access-Control-Allow-Origin") is None
+
+
+def test_resolve_web_origins_dedupes_and_rejects_invalid_vercel_values():
+    origins = resolve_web_origins(
+        "https://campus-heat-map.vercel.app, http://localhost:3000",
+        environ={
+            "VERCEL": "1",
+            "VERCEL_PROJECT_PRODUCTION_URL": "https://campus-heat-map.vercel.app",
+            "VERCEL_BRANCH_URL": "*.vercel.app",
+            "VERCEL_URL": "http://insecure.vercel.app",
+        },
+    )
+    assert origins == [
+        "https://campus-heat-map.vercel.app",
+        "http://localhost:3000",
+    ]
+
+    assert resolve_web_origins(
+        "http://localhost:3000",
+        environ={
+            "VERCEL": "1",
+            "VERCEL_PROJECT_PRODUCTION_URL": "campus-heat-map.vercel.app/path",
+            "VERCEL_BRANCH_URL": "https://evil.example@campus.vercel.app",
+            "VERCEL_URL": " https://preview-abc.vercel.app/ ",
+        },
+    ) == ["http://localhost:3000", "https://preview-abc.vercel.app"]
+
+    assert resolve_web_origins(
+        "http://localhost:3000",
+        environ={
+            "VERCEL": "1",
+            "VERCEL_URL": "*.vercel.app",
+        },
+    ) == ["http://localhost:3000"]
+
+
+@pytest.mark.parametrize("vercel_value", [None, "", "0", "false"])
+def test_vercel_unset_adds_no_vercel_origins(monkeypatch, vercel_value):
+    if vercel_value is not None:
+        monkeypatch.setenv("VERCEL", vercel_value)
+    monkeypatch.setenv(
+        "VERCEL_PROJECT_PRODUCTION_URL", "campus-heat-map.vercel.app"
+    )
+    monkeypatch.setenv("VERCEL_URL", "abc123-campus.vercel.app")
+    assert resolve_web_origins("http://localhost:3000") == [
+        "http://localhost:3000"
+    ]
+    app = _make_origin_app("http://localhost:3000")
+    assert app.config["WEB_ORIGINS"] == ["http://localhost:3000"]
+    test_client = app.test_client()
+    response = test_client.get(
+        "/api/health",
+        headers={"Origin": "https://abc123-campus.vercel.app"},
+    )
+    assert response.headers.get("Access-Control-Allow-Origin") is None
 
 
 # --- Rate limiting --------------------------------------------------------

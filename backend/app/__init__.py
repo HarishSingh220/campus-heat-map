@@ -9,7 +9,7 @@ from .blueprints.forum import bp as forum_bp
 from .blueprints.health import bp as health_bp
 from .blueprints.me import bp as me_bp
 from .blueprints.societies import bp as societies_bp
-from .config import load_config, normalize_web_origin
+from .config import load_config, resolve_web_origins
 from .errors import register_error_handlers
 from .extensions import limiter
 from .supabase import close_client
@@ -28,13 +28,14 @@ def create_app(test_config=None):
         if not test_config or "RATELIMIT_ENABLED" not in test_config:
             app.config["RATELIMIT_ENABLED"] = False
 
-    web_origin = normalize_web_origin(app.config.get("WEB_ORIGIN"))
-    app.config["WEB_ORIGIN"] = web_origin
+    web_origins = resolve_web_origins(app.config.get("WEB_ORIGIN"))
+    app.config["WEB_ORIGINS"] = web_origins
+    app.config["WEB_ORIGIN"] = web_origins[0]
     CORS(
         app,
         resources={
             r"/api/*": {
-                "origins": [web_origin],
+                "origins": web_origins,
                 "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
                 "allow_headers": ["Authorization", "Content-Type", "X-Admin-Token"],
             }

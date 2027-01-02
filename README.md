@@ -83,7 +83,13 @@ In the hosted Supabase dashboard:
 - Enable **Google** and **GitHub** providers and disable the **Email** provider.
 - Remove or ban any pre-existing email/password or non-`@nsut.ac.in` Google
   accounts.
-- Add the app's `/auth/callback` URLs to the allowed redirect URLs.
+- Set **Authentication → URL Configuration → Site URL** to the primary app
+  origin: `http://localhost:3000` for local-only development, or
+  `https://<production-origin>` for the deployed site.
+- Add every origin the app runs on to **Redirect URLs**, including each
+  `/auth/callback` URL. Supabase falls back to the **Site URL** whenever the
+  requested redirect is not allow-listed, so leaving the default
+  `http://localhost:3000` makes a hosted sign-in bounce back to localhost.
 
 ### 3. Backend (Flask API)
 
@@ -104,10 +110,14 @@ npm run dev                                 # http://localhost:3000
 npm run lint
 ```
 
-`NEXT_PUBLIC_API_URL` points at the Flask API (`http://localhost:5000`).
-`NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is optional: when set, the event location
-picker uses Google Maps; when empty it falls back to MapLibre GL JS with
-OpenStreetMap tiles and Nominatim search.
+`NEXT_PUBLIC_API_URL` points at the Flask API locally
+(`http://localhost:5000`). On a hosted build leave it unset (or empty) so the
+browser uses same-origin `/api`, which `vercel.json` rewrites to the Flask
+service. If a loopback URL such as `http://localhost:5000` is accidentally
+baked into a hosted build, the frontend ignores it and uses same-origin `/api`
+instead. `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is optional: when set, the event
+location picker uses Google Maps; when empty it falls back to MapLibre GL JS
+with OpenStreetMap tiles and Nominatim search.
 
 Styling is Tailwind CSS v4 utilities. Theme tokens live in
 `frontend/app/globals.css`; repeated utility recipes are in
@@ -126,15 +136,74 @@ the Supabase session. No OAuth client secret is stored in the frontend.
    same callback URL.
 3. In Supabase → Authentication → Providers, enable **Google** and **GitHub**
    and paste each client ID and secret.
-4. In Supabase → URL Configuration, add:
-   - `http://localhost:3000/auth/callback`
-   - `https://<production-origin>/auth/callback`
+4. In Supabase → Authentication → URL Configuration:
+   - **Site URL**: `http://localhost:3000` for local-only development, or the
+     production URL (`https://<production-origin>`) for the hosted app. This is
+     the fallback used when a redirect target is not allow-listed.
+   - **Redirect URLs**: add every callback origin you use:
+     - `http://localhost:3000/auth/callback`
+     - `https://<production-origin>/auth/callback`
+     - Preview deployment callback URLs only if you sign in from previews,
+       each exact hostname. Avoid broad wildcards on shared hostname suffixes
+       such as `*.vercel.app`: a wide pattern could allow an unrelated
+       deployment to receive auth redirects.
+
+The browser client always sends
+`redirectTo: window.location.origin + "/auth/callback"`, so the same code works
+on localhost and production once both origins are allow-listed. If hosted
+sign-in sends you to `http://localhost:3000`, the hosted project's **Site URL**
+or **Redirect URLs** are still on the localhost defaults.
 
 Sign-in and sign-up pages show only Google and GitHub buttons. New Google
 accounts must use an `@nsut.ac.in` address; the rule is enforced in the
 database trigger/RLS, the Flask API and the frontend callback. GitHub accounts
 (including those without a public email) remain allowed. Email/password UI and
 the Supabase Email provider are disabled.
+
+## Deploying on Vercel
+
+`vercel.json` builds both services from the repo root: `frontend/` (Next.js)
+and `backend/` (Flask, `run:app`), and rewrites `/api/*` to the backend.
+Deploy the repository root, not only `frontend/`.
+
+**Frontend environment variables**
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (optional)
+- `ADMIN_PANEL_KEY` (server-only; only if you use the copy desk)
+- Leave `NEXT_PUBLIC_API_URL` unset (or empty) so the browser calls the
+  same-origin `/api` route. If it is set to a localhost URL, hosted builds
+  ignore it automatically; never set a server secret in `NEXT_PUBLIC_*`.
+
+**Backend environment variables**
+
+- `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SECRET_KEY` (server-only; admin and event media)
+- `WEB_ORIGIN`: comma-separated browser origins accepted by CORS, e.g.
+  `https://<production-origin>` on Vercel (no wildcards). Local development
+  uses its own `backend/.env` with `http://localhost:3000`. When running on
+  Vercel, the project's Vercel system hostnames are also accepted
+  automatically, so a stale or missing `WEB_ORIGIN` does not break the
+  deployment.
+- Admin copy-desk variables if used: `ADMIN_EMAILS`, `ADMIN_PASSWORD_HASH`,
+  `ADMIN_SESSION_SECRET`, `ADMIN_SESSION_TTL`.
+
+**Supabase Auth URLs (required for sign-in)**
+
+In the Supabase dashboard for the project used by the deployment, set
+**Authentication → URL Configuration**:
+
+- **Site URL**: `https://<production-origin>`
+- **Redirect URLs**: `https://<production-origin>/auth/callback` **and**
+  `http://localhost:3000/auth/callback` so local sign-in keeps working. Add
+  exact preview callback hostnames only if you use preview deployments, never
+  a broad `*.vercel.app` wildcard.
+
+The OAuth provider callback URL (`https://<project-ref>.supabase.co/auth/v1/callback`)
+stays the same for both local and hosted environments. On the Vercel site,
+`GET /api/health` should return `200`, and signing in should return to
+`https://<production-origin>/auth/callback` instead of localhost.
 
 ## Admin copy desk
 
