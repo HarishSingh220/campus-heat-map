@@ -24,8 +24,14 @@ import {
   TIP_CATEGORIES,
   CAMPUS_TIPS
 } from './campus_tips.js';
+import {
+  SATELLITE_PLANTS,
+  OSM_HEDGES,
+  OSM_BENCHES
+} from './campus_vegetation.js';
 
 const LOW_STAND_IDS = new Set(['w984175158', 'w984175159', 'w984175160', 'w984175161']);
+const BESPOKE_BUILDING_IDS = new Set(['w352511730', 'sat_nursery_polyhouse', 'sat_nursery_shadenet', 'sat_mother_dairy_safal']);
 
 const PALETTE = {
   outerGround: '#9fb4c7',
@@ -132,10 +138,13 @@ const LANDMARK_PINS = [
   { id: 'gate1', label: 'Main Gate (Gate 1)', x: -288, z: 257, y: 12, icon: 'gate', cls: 'pin-dark' },
   { id: 'gate2', label: 'North Gate (Gate 2)', x: -447, z: -263, y: 10, icon: 'gate', cls: 'pin-dark' },
   { id: 'netaji', label: 'Netaji Subhas Chandra Bose Statue', x: -310, z: 165, y: 14, icon: 'statue', cls: 'pin-gold' },
-  { id: 'admin', label: 'Admin Block (SBI Bank & Clock Tower)', x: -109, z: 106, y: 34, icon: 'admin', cls: 'pin-blue' },
+  { id: 'admin', label: 'Admin Block (SBI & Union Bank, Clock Tower)', x: -109, z: 106, y: 34, icon: 'admin', cls: 'pin-blue' },
   { id: 'flag', label: 'Flag Roundabout (Nescii Lawns 1 & 2)', x: -175, z: 126, y: 24, icon: 'flag', cls: 'pin-gold' },
-  { id: 'mother-dairy', label: 'Mother Dairy', x: -202, z: -126, y: 9, icon: 'food', cls: 'pin-teal' },
-  { id: 'flower-nursery', label: 'Flower Nursery (Next to Saraswati GH)', x: 82, z: 364, y: 8, icon: 'sport', cls: 'pin-green' },
+  { id: 'shaheed-vatika', label: 'Shaheed Vatika Formal Garden', x: -236, z: 224, y: 9, icon: 'sport', cls: 'pin-green' },
+  { id: 'cpcb', label: 'CPCB Air Quality Monitoring Station', x: -295.3, z: 50.8, y: 11, icon: 'admin', cls: 'pin-teal' },
+  { id: 'mother-dairy', label: 'Mother Dairy & Safal', x: -180.5, z: -149.0, y: 9, icon: 'food', cls: 'pin-teal' },
+  { id: 'flower-nursery', label: 'Flower Nursery & Hydroponics Polyhouses', x: 51.5, z: 397.5, y: 10, icon: 'sport', cls: 'pin-green' },
+  { id: 'daedalus', label: 'Team Daedalus Racing Garage & Solar Lab', x: 112.2, z: -29.7, y: 12, icon: 'grad', cls: 'pin-blue' },
   { id: 'monkey-zone', label: 'Monkey Alert Zone (North Gate / Hostels)', x: -415, z: -278, y: 11, icon: 'warn', cls: 'pin-gold' },
   { id: 'haunted-lane', label: 'Haunted Lane (Witch’s Lane · Go with Group)', x: 292, z: 332, y: 10, icon: 'ghost', cls: 'pin-dark' },
   { id: 'fountain', label: 'Central Fountain Quad', x: -23, z: 82, y: 8, icon: 'sport', cls: 'pin-teal' },
@@ -922,14 +931,14 @@ function initMap() {
   const facadeTexLibrary = makeFacadeTex('#3474b8', '#144c69', '#8ce0d8', 'library');
   const facadeTexFaculty = makeFacadeTex('#4e84bd', '#254a73', '#8ab4dc', 'academic');
 
-  // ALL 86 real NSUT campus buildings (distinct category facades, roofs, parapets & courtyard holes!)
+  // ALL 96 real NSUT campus buildings (86 OSM + 10 satellite-verified structures!)
   const pickMeshes = [];
   const edgeMat = new THREE.LineBasicMaterial({ color: PALETTE.edgeInk, transparent: true, opacity: 0.85 });
 
   for (const b of ENRICHED_BUILDINGS) {
     if (!b.outer || b.outer.length < 3) continue;
-    // Admin Block (w352511730) is built bespoke below with a BIG OPEN ceremonial entrance space — NOT a solid filled box!
-    if (b.id === 'w352511730') continue;
+    // Bespoke landmark models (Admin Block open entrance, Nursery Polyhouses/Shade-Net, Mother Dairy & Safal) built below!
+    if (BESPOKE_BUILDING_IDS.has(b.id)) continue;
     const isStand = LOW_STAND_IDS.has(b.id);
     const height = isStand ? 4.4 : b.h;
     const pal = pickBuildingColors(b);
@@ -959,9 +968,9 @@ function initMap() {
     } else if (b.id === 'w952398080') {
       // Guest House: distinct warm terracotta-coral accent roof
       roofMat = new THREE.MeshStandardMaterial({ color: '#d8836a', roughness: 0.82, metalness: 0.04 });
-    } else if (b.id === 'w952398107') {
-      // Medical Centre: clean bright white roof
-      roofMat = new THREE.MeshStandardMaterial({ color: '#eef4fa', roughness: 0.80 });
+    } else if (b.id === 'w952398107' || b.id === 'w1159647801' || b.id === 'w1177634920') {
+      // Medical Centre, CPCB Air Quality Station & Daedalus Racing Garage: crisp bright white roof
+      roofMat = new THREE.MeshStandardMaterial({ color: '#eef4fa', roughness: 0.78 });
     } else if (b.cat === 'library') {
       // Central Library: pale warm-cream roof slab
       roofMat = new THREE.MeshStandardMaterial({ color: '#d6e6f2', roughness: 0.82 });
@@ -1246,51 +1255,219 @@ function initMap() {
     scene.add(pole, umb);
   });
 
-  // 7b. MOTHER DAIRY BOOTH (-202, -126) — right at the corner SE of Bhaskar (BH) along the road to Student Center!
+  // 7b. MOTHER DAIRY & SAFAL TWIN KIOSKS (-180.5, -149.0 — exact OSM coordinates between Bhaskara BH & APJ!)
   const mdGroup = new THREE.Group();
-  mdGroup.position.set(-202, 0.3, -126);
+  mdGroup.position.set(-180.5, 0.3, -149.0);
   mdGroup.rotation.y = 0.28;
-  const mdBody = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.2, 5.5), new THREE.MeshStandardMaterial({ color: '#eef6ff', roughness: 0.8 }));
-  mdBody.position.y = 2.1; mdBody.castShadow = true;
-  const mdBand = new THREE.Mesh(new THREE.BoxGeometry(7.7, 1.1, 5.7), new THREE.MeshStandardMaterial({ color: '#1d6fd6', roughness: 0.7 }));
-  mdBand.position.y = 3.5;
-  const mdRoof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 6.8), new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.75 }));
-  mdRoof.position.y = 4.45; mdRoof.castShadow = true;
-  const mdEdge = new THREE.LineSegments(new THREE.EdgesGeometry(mdBody.geometry, 20), edgeMat);
-  mdEdge.position.copy(mdBody.position);
-  mdGroup.add(mdBody, mdBand, mdRoof, mdEdge);
+  const mdBody = new THREE.Mesh(new THREE.BoxGeometry(6.2, 4.2, 5.2), new THREE.MeshStandardMaterial({ color: '#eef6ff', roughness: 0.8 }));
+  mdBody.position.set(-3.4, 2.1, 0); mdBody.castShadow = true;
+  mdBody.userData = { id: 'sat_mother_dairy_safal', name: 'Mother Dairy & Safal (Maggi & Snacks)', short: 'Mother Dairy · Safal', cx: -180.5, cz: -149.0 };
+  pickMeshes.push(mdBody);
+  const mdBand = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.0, 5.4), new THREE.MeshStandardMaterial({ color: '#1d6fd6', roughness: 0.7 }));
+  mdBand.position.set(-3.4, 3.5, 0);
+  const mdRoof = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.45, 6.2), new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.75 }));
+  mdRoof.position.set(-3.4, 4.42, 0); mdRoof.castShadow = true;
+  // Companion Safal green/white booth directly beside Mother Dairy
+  const sfBody = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.8, 5.0), new THREE.MeshStandardMaterial({ color: '#f0fdf4', roughness: 0.8 }));
+  sfBody.position.set(3.2, 1.9, 0); sfBody.castShadow = true;
+  sfBody.userData = mdBody.userData;
+  pickMeshes.push(sfBody);
+  const sfBand = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.95, 5.2), new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.7 }));
+  sfBand.position.set(3.2, 3.2, 0);
+  const sfRoof = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.45, 6.0), new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.75 }));
+  sfRoof.position.set(3.2, 4.02, 0); sfRoof.castShadow = true;
+  mdGroup.add(mdBody, mdBand, mdRoof, sfBody, sfBand, sfRoof);
   scene.add(mdGroup);
 
-  // 7c. FLOWER NURSERY (82, 364) — right beside Saraswati Hostel (GH) with greenhouses & colorful flowerbed rows!
+  // 7c. MASSIVE FLOWER NURSERY & HYDROPONICS POLYHOUSE COMPLEX (51.5, 397.5 — 6 white arched tunnels + shade-net house + flowerbeds!)
   const nurseryGroup = new THREE.Group();
-  nurseryGroup.position.set(82, 0.25, 364);
-  nurseryGroup.rotation.y = 0.24;
-  // Neat soil/lawn nursery pad
-  const nPad = new THREE.Mesh(new THREE.BoxGeometry(44, 0.3, 34), new THREE.MeshStandardMaterial({ color: '#68b672', roughness: 0.94 }));
+  nurseryGroup.position.set(51.5, 0.25, 397.5);
+  nurseryGroup.rotation.y = 0.33; // exact -19° NNW-SSE alignment matching satellite photo!
+  const nPad = new THREE.Mesh(new THREE.BoxGeometry(20, 0.28, 74), new THREE.MeshStandardMaterial({ color: '#6cb876', roughness: 0.94 }));
   nPad.receiveShadow = true;
   nurseryGroup.add(nPad);
-  // 2 white-arched polyhouse / greenhouse sheds
-  for (const gx of [-11, 2]) {
-    const gh = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.2, 4.2, 16, 12, 1, false, 0, Math.PI),
-      new THREE.MeshStandardMaterial({ color: '#e6f2fa', roughness: 0.55, transparent: true, opacity: 0.9 })
-    );
-    gh.rotation.z = Math.PI / 2;
-    gh.position.set(gx, 0.3, -6);
-    gh.castShadow = true;
-    nurseryGroup.add(gh);
+  const polyMat = new THREE.MeshStandardMaterial({ color: '#eef7fc', roughness: 0.48, metalness: 0.08 });
+  const polyRibMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.65 });
+  for (let ti = 0; ti < 6; ti++) {
+    const tz = -29.5 + ti * 11.8;
+    const tunnel = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 16.5, 14, 1, false, 0, Math.PI), polyMat);
+    tunnel.rotation.z = Math.PI / 2;
+    tunnel.scale.set(0.76, 1, 1);
+    tunnel.position.set(0, 0.45, tz);
+    tunnel.castShadow = true;
+    tunnel.receiveShadow = true;
+    tunnel.userData = { id: 'sat_nursery_polyhouse', name: 'Flower Nursery & Hydroponics Polyhouses', short: 'Flower Nursery', cx: 51.5, cz: 397.5 };
+    nurseryGroup.add(tunnel);
+    pickMeshes.push(tunnel);
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.32, 0.42), polyRibMat);
+    rib.position.set(0, 4.15, tz);
+    nurseryGroup.add(rib);
   }
-  // 6 vibrant raised flowerbed rows (marigold, rose, lavender, coral, daisy)
+  scene.add(nurseryGroup);
+
+  // Dark green shade-net nursery greenhouse + raised colorful flowerbed plots directly west of polyhouses (19.5, 421.0)
+  const shadeGroup = new THREE.Group();
+  shadeGroup.position.set(19.5, 0.25, 421.0);
+  shadeGroup.rotation.y = 0.31;
+  const shadeFrame = new THREE.Mesh(new THREE.BoxGeometry(33, 3.6, 25), new THREE.MeshStandardMaterial({ color: '#2b5e3b', roughness: 0.90, transparent: true, opacity: 0.88 }));
+  shadeFrame.position.y = 1.9;
+  shadeFrame.castShadow = true;
+  shadeFrame.userData = { id: 'sat_nursery_shadenet', name: 'Nursery Shade-Net Plant House', short: 'Nursery Shade-Net', cx: 19.5, cz: 421.0 };
+  shadeGroup.add(shadeFrame);
+  pickMeshes.push(shadeFrame);
+  const shEdge = new THREE.LineSegments(new THREE.EdgesGeometry(shadeFrame.geometry, 20), edgeMat);
+  shEdge.position.copy(shadeFrame.position);
+  shadeGroup.add(shEdge);
+  // Vibrant marigold, rose, lavender & dahlia open flowerbed rows just north of shade-net
   const bloomCols = ['#facc15', '#f43f5e', '#a855f7', '#fb923c', '#f472b6', '#fef08a'];
   bloomCols.forEach((col, i) => {
-    const row = Math.floor(i / 2), colIdx = i % 2;
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.7, 3.2), new THREE.MeshStandardMaterial({ color: '#7c5c3e', roughness: 0.92 }));
-    bed.position.set(-10 + colIdx * 15, 0.45, 5 + row * 4.6);
-    const blooms = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.55, 2.5), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
-    blooms.position.set(-10 + colIdx * 15, 0.95, 5 + row * 4.6);
-    nurseryGroup.add(bed, blooms);
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.65, 9.5), new THREE.MeshStandardMaterial({ color: col, roughness: 0.82 }));
+    bed.position.set(-13 + i * 5.2, 0.52, -17.5);
+    shadeGroup.add(bed);
   });
-  scene.add(nurseryGroup);
+  scene.add(shadeGroup);
+
+  // 7d. SHAHEED VATIKA FORMAL SYMMETRICAL MUGHAL-STYLE GARDEN (-236, 224 — verified directly in diff_sw.png & FLIIQB!)
+  const vatikaGroup = new THREE.Group();
+  vatikaGroup.position.set(-236, 0.20, 224);
+  vatikaGroup.rotation.y = 0.26;
+  const vBase = new THREE.Mesh(new THREE.BoxGeometry(58, 0.16, 86), new THREE.MeshStandardMaterial({ map: lawnTex, color: '#6cb876', roughness: 0.94 }));
+  vBase.receiveShadow = true;
+  vatikaGroup.add(vBase);
+  const vPathMat = new THREE.MeshStandardMaterial({ color: '#e6ded0', roughness: 0.90 });
+  const vMainWalk = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.24, 82), vPathMat);
+  const vCrossWalk = new THREE.Mesh(new THREE.BoxGeometry(54, 0.24, 5.6), vPathMat);
+  vMainWalk.receiveShadow = true; vCrossWalk.receiveShadow = true;
+  vatikaGroup.add(vMainWalk, vCrossWalk);
+  // Central octagonal ceremonial plaza & ornamental fountain ring
+  const vOct = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 11.0, 0.30, 8), vPathMat);
+  const vPool = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.4, 0.42, 8), new THREE.MeshStandardMaterial({ color: PALETTE.water, roughness: 0.5 }));
+  const vRim = new THREE.Mesh(new THREE.TorusGeometry(5.5, 0.45, 6, 8), creamMat);
+  vRim.rotation.x = Math.PI / 2; vRim.position.y = 0.45;
+  vatikaGroup.add(vOct, vPool, vRim);
+  // 8 symmetrical clipped dark-emerald hedge parterres + floral inner borders
+  const hedgeMat = new THREE.MeshStandardMaterial({ color: '#276a3b', roughness: 0.90 });
+  const floralMat = new THREE.MeshStandardMaterial({ color: '#f472b6', roughness: 0.85 });
+  for (const sx of [-15.5, 15.5]) {
+    for (const sz of [-25, -12, 12, 25]) {
+      const hOuter = new THREE.Mesh(new THREE.BoxGeometry(19, 1.35, 8.6), hedgeMat);
+      hOuter.position.set(sx, 0.78, sz); hOuter.castShadow = true;
+      const hInner = new THREE.Mesh(new THREE.BoxGeometry(13.5, 1.48, 4.0), floralMat);
+      hInner.position.set(sx, 0.82, sz);
+      vatikaGroup.add(hOuter, hInner);
+    }
+  }
+  scene.add(vatikaGroup);
+
+  // 7e. REAL OSM CLIPPED HEDGES (Netaji Statue -> Flag Roundabout 103m avenue hedge + Admin frontage hedge!)
+  for (const h of OSM_HEDGES) {
+    if (!h.pts || h.pts.length < 2) continue;
+    if (h.area && h.pts.length >= 3) {
+      const hg = new THREE.ExtrudeGeometry(makeShape(h.pts), { depth: 1.4, bevelEnabled: false });
+      hg.rotateX(-Math.PI / 2);
+      const hm = new THREE.Mesh(hg, hedgeMat);
+      hm.position.y = 0.25; hm.castShadow = true;
+      scene.add(hm);
+    } else {
+      for (let i = 0; i < h.pts.length - 1; i++) {
+        const [x1, z1] = h.pts[i], [x2, z2] = h.pts[i + 1];
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        if (len < 0.5) continue;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(len, 1.45, 2.2), hedgeMat);
+        seg.position.set((x1 + x2) * 0.5, 0.95, (z1 + z2) * 0.5);
+        seg.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+        seg.castShadow = true;
+        scene.add(seg);
+      }
+    }
+  }
+
+  // 7f. REAL VERIFIED SPECIAL LANDMARKS (Twin Gate 1 Fountains, Main Gate Foot Overbridge, CPCB Mast, Solar Concentrator, Cricket Nets, Staff Playground, NE Pond, Badminton Court 2)
+  // Twin Main Gate Fountains (exact OSM nodes 12638564954 & 12638564955)
+  for (const [fx, fz] of [[-294.8, 241.3], [-284.5, 268.8]]) {
+    const gf = new THREE.Group();
+    gf.position.set(fx, 0.3, fz);
+    const basin = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.6, 18), creamMat);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.68, 18), new THREE.MeshBasicMaterial({ color: PALETTE.waterShallow }));
+    const spout = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.2, 10), new THREE.MeshBasicMaterial({ color: '#c8f5ff', transparent: true, opacity: 0.85 }));
+    spout.position.y = 1.4;
+    gf.add(basin, water, spout);
+    scene.add(gf);
+  }
+  // Main Gate Pedestrian Foot Overbridge (FOB) crossing Azad Hind Fauj Marg (-296, 329)
+  const fobGroup = new THREE.Group();
+  fobGroup.position.set(-296, 0, 329);
+  fobGroup.rotation.y = 0.27;
+  const fobSpan = new THREE.Mesh(new THREE.BoxGeometry(52, 2.2, 4.4), new THREE.MeshStandardMaterial({ color: '#e2ecf5', roughness: 0.65 }));
+  fobSpan.position.y = 7.4; fobSpan.castShadow = true;
+  const fobRoof = new THREE.Mesh(new THREE.BoxGeometry(53, 0.45, 5.0), new THREE.MeshStandardMaterial({ color: '#589be0', roughness: 0.7 }));
+  fobRoof.position.y = 9.6; fobRoof.castShadow = true;
+  const fobEdge = new THREE.LineSegments(new THREE.EdgesGeometry(fobSpan.geometry, 20), edgeMat);
+  fobEdge.position.copy(fobSpan.position);
+  fobGroup.add(fobSpan, fobRoof, fobEdge);
+  for (const px of [-22, 22]) {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(3.6, 8.6, 4.6), new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.8 }));
+    pier.position.set(px, 4.3, 0); pier.castShadow = true;
+    fobGroup.add(pier);
+  }
+  scene.add(fobGroup);
+
+  // CPCB Air Quality Monitoring Station sensor mast (-295.3, 50.8)
+  const cpcbMast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.20, 6.2, 8), new THREE.MeshStandardMaterial({ color: '#f8fafc', metalness: 0.5, roughness: 0.35 }));
+  cpcbMast.position.set(-295.3, 8.6, 50.8);
+  const cpcbTip = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), new THREE.MeshBasicMaterial({ color: '#38bdf8' }));
+  cpcbTip.position.set(-295.3, 11.8, 50.8);
+  scene.add(cpcbMast, cpcbTip);
+
+  // NSUT Solar Concentrator parabolic reflector dish (121.5, -17.5)
+  const dish = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.75, roughness: 0.22, side: THREE.DoubleSide }));
+  dish.position.set(121.5, 9.2, -17.5);
+  dish.rotation.set(Math.PI + 0.35, 0.3, 0);
+  scene.add(dish);
+
+  // Staff Quarters Playground turf (-26, -254) + North-East Wetland Pond (86, -278) + Ramanujan BH Badminton Court 2 (-355, -264) + Cricket Nets (344, 128)
+  const staffPg = new THREE.Mesh(new THREE.PlaneGeometry(34, 28), new THREE.MeshStandardMaterial({ map: lawnTex, color: '#58b86b', roughness: 0.94 }));
+  staffPg.rotation.set(-Math.PI / 2, 0, 0.26);
+  staffPg.position.set(-26, 0.22, -254);
+  staffPg.receiveShadow = true;
+  scene.add(staffPg);
+
+  const nePondShape = new THREE.Shape();
+  nePondShape.absellipse(0, 0, 22, 30, 0, Math.PI * 2, false, 0);
+  const nePondGeo = new THREE.ShapeGeometry(nePondShape, 32);
+  nePondGeo.rotateX(-Math.PI / 2);
+  const nePond = new THREE.Mesh(nePondGeo, new THREE.MeshStandardMaterial({ color: '#2b9c96', roughness: 0.78 }));
+  nePond.position.set(74, 0.23, -284);
+  nePond.rotation.y = 0.14;
+  scene.add(nePond);
+
+  const badmCourt = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 13.8), new THREE.MeshStandardMaterial({ color: '#22a36e', roughness: 0.88 }));
+  badmCourt.rotation.set(-Math.PI / 2, 0, 0.28);
+  badmCourt.position.set(-355, 0.26, -264);
+  scene.add(badmCourt);
+
+  const netsCage = new THREE.Mesh(new THREE.BoxGeometry(16, 3.6, 22), new THREE.MeshStandardMaterial({ color: '#334155', wireframe: true }));
+  netsCage.position.set(344, 2.0, 128);
+  netsCage.rotation.y = 0.18;
+  scene.add(netsCage);
+
+  // 55 REAL OSM PARK BENCHES rendered in 1 InstancedMesh!
+  if (OSM_BENCHES.length) {
+    const benchInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(2.1, 0.75, 0.75),
+      new THREE.MeshStandardMaterial({ color: '#b47c48', roughness: 0.85 }),
+      OSM_BENCHES.length
+    );
+    const dBench = new THREE.Object3D();
+    OSM_BENCHES.forEach(([bx, bz], i) => {
+      dBench.position.set(bx, 0.58, bz);
+      dBench.rotation.set(0, (i * 0.7) % Math.PI, 0);
+      dBench.scale.set(1, 1, 1);
+      dBench.updateMatrix();
+      benchInst.setMatrixAt(i, dBench.matrix);
+    });
+    scene.add(benchInst);
+  }
 
   // 8. CENTRAL LIBRARY (r5260165) — Protruding Horizontal Aluminum Louver Fins & Glass Skylight Pyramid
   const libB = ENRICHED_BUILDINGS.find((b) => b.id === 'r5260165');
@@ -1546,157 +1723,77 @@ function initMap() {
     scene.add(tm);
   }
 
-  // Lush stylized wooded groves, perimeter greenbelt & avenue trees (strictly clear of roads, buildings, pitches & plazas!)
-  const campusRoads = [...streets, ...footpaths, ...highways];
-  const parkingPolys = EXACT_GROUNDS.filter((g) => g.kind === 'parking').map((g) => g.pts);
-  const waterPolys = EXACT_GROUNDS.filter((g) => g.kind === 'water').map((g) => g.pts);
-  const pitchPolys = EXACT_GROUNDS.filter((g) => g.kind.startsWith('pitch_')).map((g) => g.pts);
-
-  function isClearForGreenery(tx, tz, pad = 4.5) {
-    if (!pointInPoly(tx, tz, CAMPUS_BOUNDARY)) return false;
-    // Clear of all buildings
-    for (const b of EXACT_BUILDINGS) {
-      if (tx > b.b[0] - pad && tx < b.b[2] + pad && tz > b.b[1] - pad && tz < b.b[3] + pad) return false;
-    }
-    // Clear of all roads & footpaths
-    for (const r of campusRoads) {
-      const minD = r.w * 0.5 + 3.0;
-      const minD2 = minD * minD;
-      for (let i = 0; i < r.pts.length - 1; i++) {
-        if (pointToSegDistSq(tx, tz, r.pts[i][0], r.pts[i][1], r.pts[i + 1][0], r.pts[i + 1][1]) < minD2) return false;
-      }
-    }
-    // Clear of sports pitches, Moksha sandy ground, Nescii Lawns 1 & 2, Flower Nursery, Mother Dairy, parking, water, fountain, flag, statue & academic plazas
-    if (tx > 180 && tx < 385 && tz > -12 && tz < 305) return false; // sports complex playing fields
-    if (tx > -205 && tx < -105 && tz > -45 && tz < 40) return false; // Moksha Ground
-    if (tx > -288 && tx < -192 && tz > 56 && tz < 112) return false; // Nescii Lawn 1 open lawn
-    if (tx > -286 && tx < -192 && tz > 142 && tz < 190) return false; // Nescii Lawn 2 open lawn
-    if (tx > 56 && tx < 108 && tz > 342 && tz < 386) return false; // Flower Nursery beside Saraswati
-    if (Math.hypot(tx + 202, tz + 126) < 14) return false; // Mother Dairy booth
-    for (const p of parkingPolys) if (pointInPoly(tx, tz, p)) return false;
-    for (const p of waterPolys) if (pointInPoly(tx, tz, p)) return false;
-    for (const p of pitchPolys) if (pointInPoly(tx, tz, p)) return false;
-    for (const p of plazaZones) if (pointInPoly(tx, tz, p)) return false;
-    if (Math.hypot(tx + 23, tz - 82) < 26) return false; // Central Fountain
-    if (Math.hypot(tx + 175, tz - 126) < 22) return false; // Flag Roundabout
-    if (Math.hypot(tx + 310, tz - 165) < 20) return false; // Netaji Statue
-    return true;
-  }
-
-  // Deterministic PRNG for natural clustered groves (wooded belts, parks, perimeter buffers)
-  let tSeed = 20261230;
-  const tRnd = () => ((tSeed = (tSeed * 16807) % 2147483647) / 2147483647);
-  const treeSpots = [];
-
-  // 1) Perimeter greenbelt groves along all 4 campus boundary edges (dense real-NSUT forest feel!)
-  for (let i = 0; i < CAMPUS_BOUNDARY.length; i++) {
-    const a = CAMPUS_BOUNDARY[i];
-    const b = CAMPUS_BOUNDARY[(i + 1) % CAMPUS_BOUNDARY.length];
-    const segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const steps = Math.max(1, Math.floor(segLen / 13));
-    const nx = -(b[1] - a[1]) / (segLen || 1);
-    const nz = (b[0] - a[0]) / (segLen || 1);
-    for (let s = 0; s < steps; s++) {
-      const f = (s + 0.5) / steps;
-      const bx = a[0] + (b[0] - a[0]) * f;
-      const bz = a[1] + (b[1] - a[1]) * f;
-      for (const depth of [9, 20]) {
-        for (const sign of [-1, 1]) {
-          const tx = bx + nx * sign * depth + (tRnd() - 0.5) * 6;
-          const tz = bz + nz * sign * depth + (tRnd() - 0.5) * 6;
-          if (!isClearForGreenery(tx, tz, 4.2)) continue;
-          if (treeSpots.some((o) => (o[0] - tx) ** 2 + (o[1] - tz) ** 2 < 7.5 * 7.5)) continue;
-          treeSpots.push([tx, tz, 4.2 + tRnd() * 2.6, tRnd()]);
-        }
-      }
-    }
-  }
-
-  // 2) Interior wooded groves (Shaheed Vatika, Fitness Park, NW Wildlife Park, South Faculty Woods, Hostel green buffers)
-  const groveCenters = [
-    [-225, 215, 52, 28],   // Shaheed Vatika
-    [136, 150, 48, 28],    // Shaheed Ashfaq Ullah Fitness Park
-    [-270, -75, 58, 34],   // NW Wildlife Park & Open Gym woods
-    [-85, 365, 95, 42],    // South Faculty Housing & Park 3 woods
-    [65, 325, 62, 26],     // Guest House / Alaknanda buffer
-    [165, -80, 68, 32],    // East academic-to-sports wooded belt
-    [-10, -280, 72, 26],   // Staff Quarters & Kaveri park
-    [35, -390, 80, 26],    // North Pond & woodland
-    [-365, 40, 45, 20]     // West boundary woods
-  ];
-  for (const [gx, gz, rad, count] of groveCenters) {
-    let added = 0;
-    for (let k = 0; k < count * 5 && added < count; k++) {
-      const ang = tRnd() * Math.PI * 2;
-      const rr = Math.sqrt(tRnd()) * rad;
-      const tx = gx + Math.cos(ang) * rr;
-      const tz = gz + Math.sin(ang) * rr;
-      if (!isClearForGreenery(tx, tz, 4.8)) continue;
-      if (treeSpots.some((o) => (o[0] - tx) ** 2 + (o[1] - tz) ** 2 < 8.0 * 8.0)) continue;
-      treeSpots.push([tx, tz, 3.8 + tRnd() * 2.7, tRnd()]);
-      added++;
-    }
-  }
-
-  // Soft rounded 3-lobe canopy geometry (cohesive, lush stylized tree clusters instead of spiky dodecahedra!)
+  // ---- SATELLITE-MATCHED REAL NSUT VEGETATION CANOPY (2,742 real trees, ashoka avenues & shrubs from z17 aerial imagery!) ----
   function buildSoftCanopyGeo() {
     const g1 = new THREE.IcosahedronGeometry(1.0, 1);
-    g1.scale(1.05, 0.78, 1.05);
-    g1.translate(0, 0.25, 0);
-    const g2 = new THREE.IcosahedronGeometry(0.76, 1);
-    g2.scale(1.0, 0.75, 1.0);
-    g2.translate(0.58, -0.02, 0.35);
-    const g3 = new THREE.IcosahedronGeometry(0.72, 1);
-    g3.scale(1.0, 0.75, 1.0);
-    g3.translate(-0.52, -0.05, -0.32);
+    g1.scale(1.06, 0.76, 1.06);
+    g1.translate(0, 0.24, 0);
+    const g2 = new THREE.IcosahedronGeometry(0.75, 1);
+    g2.scale(1.0, 0.74, 1.0);
+    g2.translate(0.56, -0.02, 0.34);
+    const g3 = new THREE.IcosahedronGeometry(0.70, 1);
+    g3.scale(1.0, 0.74, 1.0);
+    g3.translate(-0.50, -0.05, -0.30);
     const merged = mergeGeos([g1, g2, g3]);
     g1.dispose(); g2.dispose(); g3.dispose();
     return merged;
   }
 
-  if (treeSpots.length) {
+  const broadleafList = SATELLITE_PLANTS.filter((p) => p[3] === 0);
+  const ashokaList = SATELLITE_PLANTS.filter((p) => p[3] === 1);
+  const shrubList = SATELLITE_PLANTS.filter((p) => p[3] === 2);
+
+  const forestGreens = [
+    new THREE.Color('#2f7e44'),
+    new THREE.Color('#3b8f4e'),
+    new THREE.Color('#479e58'),
+    new THREE.Color('#54ac63'),
+    new THREE.Color('#358348')
+  ];
+  const shrubGreens = [
+    new THREE.Color('#5cb468'),
+    new THREE.Color('#6dc274'),
+    new THREE.Color('#4ca45a')
+  ];
+  const dummy = new THREE.Object3D();
+
+  // 1) Broadleaf Forest Canopy Trees (Neem, Peepal, Banyan, Amaltas — 3 instanced draw calls for ~2,665 trees!)
+  if (broadleafList.length) {
     const trunkInst = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.32, 0.52, 3.2, 6),
-      new THREE.MeshStandardMaterial({ color: '#7a6855', roughness: 0.92 }),
-      treeSpots.length
+      new THREE.CylinderGeometry(0.28, 0.48, 3.0, 5),
+      new THREE.MeshStandardMaterial({ color: '#705e4c', roughness: 0.94 }),
+      broadleafList.length
     );
     const crownInst = new THREE.InstancedMesh(
       buildSoftCanopyGeo(),
-      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, metalness: 0 }),
-      treeSpots.length
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.90, metalness: 0 }),
+      broadleafList.length
     );
     const shadowDisc = new THREE.InstancedMesh(
-      new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#356a41', transparent: true, opacity: 0.26, depthWrite: false }),
-      treeSpots.length
+      new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#275933', transparent: true, opacity: 0.25, depthWrite: false }),
+      broadleafList.length
     );
     crownInst.castShadow = true;
     crownInst.receiveShadow = true;
 
-    const greens = [
-      new THREE.Color('#479b57'),
-      new THREE.Color('#56ae64'),
-      new THREE.Color('#64bc71'),
-      new THREE.Color('#3d8b4d')
-    ];
-    const dummy = new THREE.Object3D();
-    treeSpots.forEach(([x, z, r, shade], i) => {
-      const hScale = 0.85 + shade * 0.35;
-      dummy.position.set(x, 1.5 * hScale, z);
+    broadleafList.forEach(([x, z, r, , shade], i) => {
+      const hScale = 0.78 + (shade / 4) * 0.42;
+      dummy.position.set(x, 1.4 * hScale, z);
       dummy.scale.set(1, hScale, 1);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       trunkInst.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(x, 3.2 * hScale + r * 0.42, z);
-      dummy.scale.set(r, r * 0.82, r);
-      dummy.rotation.set(0, shade * Math.PI * 2, 0);
+      dummy.position.set(x, 2.9 * hScale + r * 0.40, z);
+      dummy.scale.set(r, r * 0.80, r);
+      dummy.rotation.set(0, (i * 1.618) % (Math.PI * 2), 0);
       dummy.updateMatrix();
       crownInst.setMatrixAt(i, dummy.matrix);
-      crownInst.setColorAt(i, greens[Math.floor(shade * greens.length) % greens.length]);
+      crownInst.setColorAt(i, forestGreens[shade % forestGreens.length]);
 
-      dummy.position.set(x + 1.1, 0.21, z + 1.1);
-      dummy.scale.set(r * 1.18, 1, r * 1.18);
+      dummy.position.set(x + 1.0, 0.21, z + 1.0);
+      dummy.scale.set(r * 1.16, 1, r * 1.16);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       shadowDisc.setMatrixAt(i, dummy.matrix);
@@ -1705,20 +1802,59 @@ function initMap() {
     scene.add(shadowDisc, trunkInst, crownInst);
   }
 
-  // Build floating block & key area name tags (APJ Complex prioritized first so it is NEVER hidden!)
+  // 2) Formal Avenue Ashoka / Cypress Trees (slender dark-emerald conical silhouettes lining Flag Ave & Shaheed Vatika)
+  if (ashokaList.length) {
+    const ashInst = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1.0, 4.2, 8),
+      new THREE.MeshStandardMaterial({ color: '#256c3c', roughness: 0.88 }),
+      ashokaList.length
+    );
+    ashInst.castShadow = true;
+    ashokaList.forEach(([x, z, r], i) => {
+      dummy.position.set(x, 1.1 + r * 2.1, z);
+      dummy.scale.set(r, r, r);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      ashInst.setMatrixAt(i, dummy.matrix);
+    });
+    scene.add(ashInst);
+  }
+
+  // 3) Low Understory Shrubs & Garden Bushes (layered foliage around parks & lawns)
+  if (shrubList.length) {
+    const shrubInst = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(1.0, 1).scale(1.15, 0.62, 1.15),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 }),
+      shrubList.length
+    );
+    shrubInst.receiveShadow = true;
+    shrubList.forEach(([x, z, r, , shade], i) => {
+      dummy.position.set(x, r * 0.45 + 0.18, z);
+      dummy.scale.set(r, r, r);
+      dummy.rotation.set(0, i * 1.1, 0);
+      dummy.updateMatrix();
+      shrubInst.setMatrixAt(i, dummy.matrix);
+      shrubInst.setColorAt(i, shrubGreens[shade % shrubGreens.length]);
+    });
+    shrubInst.instanceColor.needsUpdate = true;
+    scene.add(shrubInst);
+  }
+
+  // Build floating block & key area name tags (APJ, Admin, Mother Dairy & Flower Nursery prioritized so NEVER hidden!)
   let showGrid = true;
   let showLabels = true;
 
   const AREA_LABELS = [
     { short: 'Nescii Lawn 1', x: -242, y: 3, z: 85, major: true, forceShow: true },
     { short: 'Nescii Lawn 2', x: -242, y: 3, z: 166, major: true, forceShow: true },
-    { short: 'Mother Dairy', x: -202, y: 9, z: -126, major: true, forceShow: true, offsetY: 16 },
-    { short: 'Flower Nursery', x: 82, y: 8, z: 364, major: true, forceShow: true, offsetY: 16 }
+    { short: 'Shaheed Vatika', x: -236, y: 5, z: 224, major: true, forceShow: false, offsetY: 16 },
+    { short: 'Maatr Van', x: -56, y: 4, z: -380, major: true, forceShow: false },
+    { short: 'Staff Quarters Ground', x: -26, y: 4, z: -254, major: false, forceShow: false }
   ];
 
-  // Prioritize APJ Complex and Admin ahead of neighbors so their labels always win de-overlap
+  const PRIORITY_IDS = new Set(['w952148762', 'w352511730', 'sat_mother_dairy_safal', 'sat_nursery_polyhouse']);
   const orderedBuildings = [...ENRICHED_BUILDINGS].sort((a, b) => {
-    const prio = (id) => (id === 'w952148762' ? 0 : id === 'w352511730' ? 1 : 2);
+    const prio = (id) => (id === 'w952148762' ? 0 : id === 'w352511730' ? 1 : PRIORITY_IDS.has(id) ? 2 : 3);
     return prio(a.id) - prio(b.id);
   });
 
@@ -1732,7 +1868,7 @@ function initMap() {
       return {
         el,
         major: b.info.major,
-        forceShow: isAPJ || b.id === 'w352511730',
+        forceShow: PRIORITY_IDS.has(b.id),
         offsetY: isAPJ ? 17 : (b.info.major ? 14 : 0),
         x: b.cx,
         y: isAPJ ? 22 : (LOW_STAND_IDS.has(b.id) ? 4.4 : b.h) + 3.2,
@@ -2173,7 +2309,10 @@ function initMap() {
       return {
         ...state,
         is2D,
-        campusBuildings: EXACT_BUILDINGS.length,
+        campusBuildings: ENRICHED_BUILDINGS.length,
+        plants: SATELLITE_PLANTS.length,
+        hedges: OSM_HEDGES.length,
+        benches: OSM_BENCHES.length,
         gridSize: GRID_SIZE,
         gridSquares: GRID_SQUARES.length,
         selectedSquare: selectedSquare ? selectedSquare.code : null,

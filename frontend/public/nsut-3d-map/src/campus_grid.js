@@ -1,4 +1,4 @@
-// Pure JS campus block directory (all 86 OSM buildings named) & 50m × 50m navigation grid.
+// Pure JS campus block directory (all 96 OSM + satellite buildings named) & 18m × 18m navigation grid.
 // Zero Three.js dependencies so Node tests can verify every square & block directly.
 
 import {
@@ -6,18 +6,20 @@ import {
   EXACT_BUILDINGS,
   EXACT_GROUNDS
 } from './campus_osm_data.js';
+import { EXTRA_BUILDINGS } from './campus_vegetation.js';
 
 export const GRID_SIZE = 18; // 18m × 18m (~324 m², ~1/8th the area of 50m × 50m) — precise campus blocks & rooms
+export const ALL_BUILDINGS = [...EXACT_BUILDINGS, ...EXTRA_BUILDINGS];
 
-// Explicit proper names for every single building in EXACT_BUILDINGS (named + unnamed OSM footprints)
+// Explicit proper names for every single building in ALL_BUILDINGS (aligned with 2027 Google Maps + OSM + NSUT The Map)
 export const BLOCK_NAME_OVERRIDES = {
-  // Iconic Named Academic & Admin Blocks (aligned with real NSUT campus map)
-  w352511730: { name: 'Admin Block (SBI Bank, Open Entrance & Clock Tower)', short: 'Admin · SBI Bank', major: true },
+  // Iconic Named Academic & Admin Blocks
+  w352511730: { name: 'Admin Block (SBI & Union Bank, Auditorium & Clock Tower)', short: 'Admin · SBI Bank', major: true },
   r5260165:   { name: 'Central Library, SAC & Gym', short: 'Library · SAC/Gym', major: true },
   r12821731:  { name: 'Block-4 (ECE & BT)', short: 'Block-4', major: true },
   r12821732:  { name: 'Block-5 (COE & IT)', short: 'Block-5', major: true },
-  r12821733:  { name: 'Block-8A / CBT (Connecting Block)', short: 'Block-8A · CBT', major: true },
-  r12824489:  { name: 'Block-6 (ICE & MPAE)', short: 'Block-6', major: true },
+  r12821733:  { name: 'Block-8A / CBT (Connecting Block & Mini Audi)', short: 'Block-8A · CBT', major: true },
+  r12824489:  { name: 'Block-6 (Mech, EE, ICE & HSS)', short: 'Block-6', major: true },
   w952148762: { name: 'APJ Complex (Lecture Theatres)', short: 'APJ Complex', major: true },
   w952148764: { name: 'Smart Block', short: 'Smart Block', major: true },
   w952148763: { name: 'Student Center', short: 'Student Center', major: true },
@@ -29,31 +31,31 @@ export const BLOCK_NAME_OVERRIDES = {
   w952398107: { name: 'Clinic (NSUT Medical Centre)', short: 'Clinic', major: true },
 
   // Hostels (Boys & Girls)
-  r12824485:  { name: 'Ramanujan (BH)', short: 'Ramanujan (BH)', major: true },
-  r12824488:  { name: 'Bhaskar (BH)', short: 'Bhaskar (BH)', major: true },
-  r12824486:  { name: 'Raman (BH)', short: 'Raman (BH)', major: true },
-  r12824487:  { name: 'Aryabhata (BH)', short: 'Aryabhata (BH)', major: true },
-  w952398088: { name: 'J.C. Bose (BH)', short: 'J.C. Bose (BH)', major: true },
-  r12829797:  { name: 'Saraswati Hostel (GH)', short: 'Saraswati (GH)', major: true },
-  w952148795: { name: 'Alaknanda Hostel (GH)', short: 'Alaknanda (GH)', major: true },
+  r12824485:  { name: 'Ramanujan (BH-4)', short: 'Ramanujan (BH)', major: true },
+  r12824488:  { name: 'Bhaskara (BH-2)', short: 'Bhaskar (BH)', major: true },
+  r12824486:  { name: 'Raman (BH-3)', short: 'Raman (BH)', major: true },
+  r12824487:  { name: 'Aryabhata (BH-1)', short: 'Aryabhata (BH)', major: true },
+  w952398088: { name: 'J.C. Bose Hostel (BH)', short: 'J.C. Bose (BH)', major: true },
+  r12829797:  { name: 'Saraswati Hostel (GH-1)', short: 'Saraswati (GH)', major: true },
+  w952148795: { name: 'Alaknanda Hostel (GH-2)', short: 'Alaknanda (GH)', major: true },
   w952398066: { name: 'Kaveri Hostel (GH)', short: 'Kaveri (GH)', major: true },
 
   // Faculty, Staff, Guest House & VC Residence
   w952398080: { name: 'University Guest House', short: 'Guest House', major: true },
-  w951821835: { name: "Vice Chancellor's Residence", short: 'VC Residence', major: true },
-  w952398067: { name: 'Type II Staff Quarters (North)', short: 'Type II Qtrs', major: true },
-  w952398069: { name: 'Type II/III Staff Quarters (Mid)', short: 'Type II/III Qtrs', major: false },
-  w952398073: { name: 'Type III Staff Quarters (South)', short: 'Type III Qtrs', major: false },
+  w951821835: { name: "Vice Chancellor's Residence (Director's House)", short: 'VC Residence', major: true },
+  w952398067: { name: 'Staff Housing — North Block (Type II)', short: 'Staff Housing N', major: true },
+  w952398069: { name: 'Staff Housing — Mid Block (Type II/III)', short: 'Staff Housing Mid', major: false },
+  w952398073: { name: 'Staff Housing — South Block (Type III)', short: 'Staff Housing S', major: false },
 
-  // Named Service / Utility / Gates
-  w1178272974: { name: 'Civil Works / PWD Office', short: 'PWD Office', major: false },
+  // Named Service / Utility / Gates (Verified via 2027 Google Maps & OSM)
+  w1178272974: { name: 'Office of the Civil Works Engineer (PWD)', short: 'Civil Works Office', major: true },
   w1178355678: { name: 'CCTV & Security Control Room', short: 'CCTV Control', major: false },
   w1178355679: { name: 'Water Treatment Plant', short: 'Water Plant', major: false },
   w351081649:  { name: 'Main Electric Substation (SE)', short: 'Main Substation', major: false },
   w952398072:  { name: 'North Hostel Substation', short: 'North Substation', major: false },
   w952398096:  { name: 'South Academic Substation', short: 'South Substation', major: false },
-  w952398106:  { name: 'Central Campus Substation', short: 'Central Substation', major: false },
-  w952787109:  { name: 'Faculty Housing Substation', short: 'Faculty Substation', major: false },
+  w952398106:  { name: 'Central Electric Substation', short: 'Electric Substation', major: false },
+  w952787109:  { name: 'Faculty Housing — Park 2 Block & Substation', short: 'Faculty Park 2 Blk', major: false },
   w989260087:  { name: 'Central Pump House', short: 'Pump House', major: false },
   w1178355689: { name: 'Sports Ground Pump House', short: 'Sports Pump House', major: false },
   w1179782163: { name: 'North Pond Pump House', short: 'Pond Pump House', major: false },
@@ -66,21 +68,21 @@ export const BLOCK_NAME_OVERRIDES = {
   w1178355690: { name: 'Staff Quarters Guard Cabin', short: 'Quarters Guard', major: false },
   w1178384228: { name: 'Saraswati Hostel Guard Cabin', short: 'GH-1 Guard', major: false },
 
-  // Previously Unnamed OSM Campus Blocks — mapped to real NSUT buildings & zones
-  w370679007:  { name: 'Nescafé', short: 'Nescafé', major: true },
+  // Campus Blocks & Research Facilities — 100% Verified against 2027 Google Maps & OSM
+  w370679007:  { name: 'Nescafé — NSUT', short: 'Nescafé', major: true },
   w1033716971: { name: 'Amul Parlour', short: 'Amul', major: true },
-  w1040173019: { name: 'Mandir (Campus Temple)', short: 'Mandir', major: true },
-  w1177634920: { name: 'SAC & Gym Wing (Daedalus Lab)', short: 'SAC / Gym', major: true },
-  w1177857404: { name: 'Admin South Utility Block', short: 'Admin Utility', major: false },
+  w1040173019: { name: 'Shivling Mandir (Campus Temple)', short: 'Shivling Mandir', major: true },
+  w1177634920: { name: 'Team Daedalus Racing Garage (NSUT)', short: 'Daedalus Garage', major: true },
+  w1177857404: { name: "Director's Parking Utility & Guard Block", short: 'Admin Utility', major: false },
   w984175158:  { name: 'Sports Pavilion — North Stand', short: 'North Stand', major: false },
   w984175159:  { name: 'Sports Pavilion — Central Stand', short: 'Central Stand', major: false },
   w984175161:  { name: 'Track Finish Pavilion Box', short: 'Finish Box', major: false },
   w984175160:  { name: 'Sports Pavilion — South Stand', short: 'South Stand', major: false },
   w1178355676: { name: 'Indoor Sports Hall & Pavilion', short: 'Indoor Hall', major: true },
   w1178355675: { name: 'Sports Complex Gym', short: 'Sports Gym', major: true },
-  w952398078:  { name: 'Faculty Towers Block A (SW)', short: 'Faculty Block A', major: true },
-  w952398079:  { name: 'Faculty Towers Block B (SW)', short: 'Faculty Block B', major: false },
-  w351081640:  { name: 'Faculty Residence F-1', short: 'Faculty F-1', major: false },
+  w952398078:  { name: 'Faculty Housing — North Block A', short: 'Faculty Block A', major: true },
+  w952398079:  { name: 'Faculty Housing — North Block B', short: 'Faculty Block B', major: false },
+  w351081640:  { name: 'Faculty Residence F-1 (Park 3)', short: 'Faculty F-1', major: false },
   w351081632:  { name: 'Faculty Residence F-2', short: 'Faculty F-2', major: false },
   w351081641:  { name: 'Faculty Residence F-3', short: 'Faculty F-3', major: false },
   w351081634:  { name: 'Faculty Residence F-4', short: 'Faculty F-4', major: false },
@@ -88,21 +90,21 @@ export const BLOCK_NAME_OVERRIDES = {
   w351081631:  { name: 'Faculty Residence F-6', short: 'Faculty F-6', major: false },
   w351081628:  { name: 'Faculty Residence F-7', short: 'Faculty F-7', major: false },
   w351081653:  { name: 'Faculty Residence F-8', short: 'Faculty F-8', major: false },
-  w952787114:  { name: 'Hydroponics Facility & Nursery', short: 'Hydroponics Facility', major: true },
-  w1177634916: { name: 'Girls Hostel Annex (GH-3)', short: 'GH-3 Annex', major: true },
-  w1177634915: { name: 'South Campus Residence Block 1', short: 'South Res. 1', major: false },
-  w1177634917: { name: 'South Boys Hostel Annex', short: 'Boys Annex', major: true },
+  w952787114:  { name: 'Hydroponics Facility & Nursery Office', short: 'Hydroponics', major: true },
+  w1177634916: { name: 'Hydroponics & Nursery Greenhouse (West)', short: 'Nursery West', major: true },
+  w1177634915: { name: 'South Campus Maintenance & Store Shed', short: 'South Store', major: false },
+  w1177634917: { name: 'South Nursery Horticulture Shed', short: 'Nursery Shed', major: false },
   w952398097:  { name: 'Hostel Utility & Store', short: 'Hostel Store', major: false },
   w1177857403: { name: 'Hostel Laundry & Maintenance', short: 'Hostel Maint.', major: false },
   w1177891787: { name: 'Staff Community Centre', short: 'Staff Club', major: false },
   w1033709092: { name: 'APJ Chiller & Plant Room', short: 'APJ Plant', major: false },
   w1033709093: { name: 'Music Room (Smart Block Annex)', short: 'Music Room', major: true },
-  w1159647801: { name: 'West Perimeter Utility Cabin', short: 'West Utility', major: false },
+  w1159647801: { name: 'CPCB Air Quality Monitoring Station', short: 'CPCB Station', major: true },
   w1161778657: { name: 'East Perimeter Store & Security', short: 'East Store', major: false },
-  w1178355680: { name: 'Workshop Utility Annex A', short: 'Workshop Annex A', major: false },
-  w1178355681: { name: 'Workshop Utility Annex B', short: 'Workshop Annex B', major: false },
+  w1178355680: { name: 'Central Workshop — Machine Shop', short: 'Workshop Shop A', major: false },
+  w1178355681: { name: 'Vandak / Workshop Foundry Wing', short: 'Vandak Workshop', major: false },
   w1178355683: { name: 'North Workshop Store', short: 'Workshop Store', major: false },
-  w1178355686: { name: 'Library North Utility Room', short: 'Library Utility', major: false },
+  w1178355686: { name: 'NSUT Solar Concentrator Annex', short: 'Solar Lab Annex', major: false },
   w1178355687: { name: 'Central Restroom & Utility Block', short: 'Restroom Block', major: false },
   w1178384227: { name: 'Saraswati Hostel Utility Room', short: 'GH-1 Utility', major: false },
   w1180382083: { name: 'Academic Core Restroom Pavilion', short: 'Core Restroom', major: false }
@@ -112,7 +114,13 @@ export function getBlockInfo(b) {
   const ov = BLOCK_NAME_OVERRIDES[b.id];
   if (ov) return { id: b.id, name: ov.name, short: ov.short, major: ov.major, cat: b.cat };
   const fallback = b.name || `NSUT Block (${b.id})`;
-  return { id: b.id, name: fallback, short: fallback.slice(0, 18), major: Boolean(b.name), cat: b.cat };
+  return {
+    id: b.id,
+    name: fallback,
+    short: b.short || fallback.slice(0, 18),
+    major: b.major !== undefined ? Boolean(b.major) : Boolean(b.name),
+    cat: b.cat
+  };
 }
 
 function pointInPoly(x, z, poly) {
@@ -145,32 +153,42 @@ function inferSector(x, z) {
   return 'Academic Core';
 }
 
-// Named open landmarks for squares that have no building inside them (aligned with NSUT The Map)
+// Named open landmarks for squares that have no building inside them (verified against 2027 Google Maps + OSM)
 const OPEN_LANDMARKS = [
   { name: 'Central Fountain Quad', x: -23, z: 82, r: 42 },
   { name: 'Flag Roundabout', x: -175, z: 126, r: 42 },
   { name: 'Netaji Statue Plaza', x: -310, z: 165, r: 42 },
-  { name: 'Main Gate', x: -288, z: 257, r: 45 },
-  { name: 'North Gate', x: -447, z: -263, r: 45 },
+  { name: 'Main Gate (Gate 1)', x: -288, z: 257, r: 45 },
+  { name: 'Main Gate Foot Overbridge', x: -296, z: 329, r: 28 },
+  { name: 'North Gate (Gate 2)', x: -447, z: -263, r: 45 },
   { name: 'Moksha Ground', x: -160, z: -1, r: 65 },
   { name: 'Nescii Lawn 1', x: -242, z: 85, r: 58 },
   { name: 'Nescii Lawn 2', x: -242, z: 166, r: 58 },
-  { name: 'Mother Dairy', x: -202, z: -126, r: 26 },
-  { name: 'Flower Nursery', x: 82, z: 364, r: 34 },
-  { name: 'SBI Bank (Under Admin)', x: -106, z: 126, r: 20 },
+  { name: 'Shaheed Vatika Formal Garden', x: -236, z: 224, r: 56 },
+  { name: 'Mother Dairy & Safal', x: -180.5, z: -149.0, r: 26 },
+  { name: 'Flower Nursery & Polyhouses', x: 51.5, z: 397.5, r: 46 },
+  { name: 'SBI & Union Bank (Under Admin)', x: -109, z: 130, r: 20 },
   { name: 'Amul Ground', x: -262, z: -98, r: 52 },
-  { name: 'TNP Park', x: 136, z: 149, r: 55 },
+  { name: 'Shaheed Ashfaq Ullah Fitness Park (TNP Park)', x: 136, z: 149, r: 55 },
   { name: 'Sports Ground (Cricket)', x: 308, z: 60, r: 72 },
+  { name: 'Cricket Practice Nets', x: 344, z: 128, r: 26 },
   { name: 'Sports Ground (Track & Pitch)', x: 306, z: 229, r: 72 },
   { name: 'Lawn Tennis Courts', x: 228, z: 153, r: 34 },
   { name: 'Basketball Courts', x: 206, z: 76, r: 34 },
   { name: 'Volleyball Courts', x: 210, z: 116, r: 30 },
   { name: 'Kabaddi Ground', x: 276, z: 142, r: 28 },
+  { name: 'Badminton Court 2 (Ramanujan BH)', x: -355, z: -264, r: 24 },
   { name: 'North Campus Pond', x: -29, z: -482, r: 52 },
-  { name: 'Staff Quarters Park', x: -31, z: -253, r: 45 },
-  { name: 'Parking', x: -214, z: 24, r: 45 },
-  { name: 'Main Staff Parking', x: -201, z: 197, r: 48 },
-  { name: 'Library Parking', x: 130, z: 39, r: 42 },
+  { name: 'Maatr Van (North Park)', x: -56, z: -380, r: 58 },
+  { name: 'North-East Wetland Pond', x: 86, z: -278, r: 44 },
+  { name: 'Staff Quarters Playground', x: -26, z: -254, r: 45 },
+  { name: 'Hostel 2-Wheeler Parking', x: -320, z: -135, r: 36 },
+  { name: 'North Parking', x: -214, z: 24, r: 45 },
+  { name: "Director's & Staff Parking", x: -201, z: 197, r: 48 },
+  { name: 'Library Parking Lot', x: 130, z: 39, r: 42 },
+  { name: 'Faculty Park 1', x: -178, z: 412, r: 28 },
+  { name: 'Faculty Park 2', x: -192, z: 326, r: 28 },
+  { name: 'Faculty Park 3', x: -118, z: 306, r: 32 },
   { name: 'Gym (Below Library)', x: 102, z: 74, r: 24 },
   { name: 'Sports Complex Gym', x: 251, z: 323, r: 24 },
   { name: 'Haunted Lane (Witch’s Lane)', x: 292, z: 332, r: 42 },
@@ -196,7 +214,7 @@ function buildCampusGrid() {
   const cols = Math.ceil((maxX - originX) / GRID_SIZE);
   const rows = Math.ceil((maxZ - originZ) / GRID_SIZE);
 
-  const enrichedBuildings = EXACT_BUILDINGS.map((b) => ({
+  const enrichedBuildings = ALL_BUILDINGS.map((b) => ({
     ...b,
     info: getBlockInfo(b)
   }));

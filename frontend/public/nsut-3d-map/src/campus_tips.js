@@ -41,11 +41,11 @@ export const CAMPUS_TIPS = [
     category: 'food',
     badge: 'FOOD',
     title: 'Better Maggi? Try Mother Dairy & Safal Over Canteen',
-    summary: 'Insider pick: Maggi, shakes, and quick snacks at Mother Dairy (SE of Bhaskar BH) and Safal beat the regular canteen rush — especially during lunch breaks.',
-    x: -202,
-    z: -126,
+    summary: 'Insider pick: Maggi, shakes, and quick snacks at Mother Dairy & Safal (junction between Bhaskara BH and APJ Complex) beat the regular canteen rush — especially during lunch breaks.',
+    x: -180.5,
+    z: -149.0,
     dist: 310,
-    locationLabel: 'Mother Dairy'
+    locationLabel: 'Mother Dairy & Safal'
   },
   {
     id: 'library-timings',
@@ -95,23 +95,23 @@ export const CAMPUS_TIPS = [
     id: 'hidden-bank',
     category: 'hidden',
     badge: 'TIP',
-    title: 'SBI Bank Is Inside Admin Block (Ground Floor)',
-    summary: 'Freshers often hunt for a standalone bank building — SBI & ATM counters are actually right on the ground floor under the Administrative Block south wing.',
+    title: 'SBI & Union Bank Are Inside Admin Block (Lower Ground)',
+    summary: 'Freshers often hunt for a standalone bank building — both State Bank of India and Union Bank of India branches are right on the lower ground floor under the Admin Block south wing.',
     x: -109,
-    z: 106,
+    z: 130,
     dist: 300,
-    locationLabel: 'Admin · SBI Bank (Ground Floor)'
+    locationLabel: 'Admin · SBI & Union Bank'
   },
   {
     id: 'hidden-nursery',
     category: 'hidden',
     badge: 'HIDDEN',
-    title: 'Peaceful Flower Nursery Beside Saraswati (GH)',
-    summary: 'Tucked quietly next to Saraswati Hostel and the Hydroponics Facility is NSUT’s lush Flower Nursery with polyhouses and seasonal blooms — one of the calmest corners on campus.',
-    x: 82,
-    z: 364,
+    title: 'Flower Nursery & Hydroponics Polyhouses (Beside Saraswati GH)',
+    summary: 'Tucked quietly next to Saraswati Hostel is NSUT’s sprawling Flower Nursery & Hydroponics complex — 6 arched white polyhouse tunnels, shade-net beds, and seasonal blooms.',
+    x: 51.5,
+    z: 397.5,
     dist: 310,
-    locationLabel: 'Flower Nursery'
+    locationLabel: 'Flower Nursery & Hydroponics Polyhouses'
   },
   {
     id: 'hidden-stationery',
