@@ -187,6 +187,8 @@ class FakeDB:
         self.event_checkin_codes = []
         self.event_checkins = []
         self.event_feedback = []
+        self.location_requests = []
+        self.location_shared_locations = []
         self.storage_uploads = []
         self.storage_removed = []
         self.storage_tokens = []
@@ -524,6 +526,8 @@ _STORE_ATTRS = {
     "event_checkin_codes": "event_checkin_codes",
     "event_checkins": "event_checkins",
     "event_feedback": "event_feedback",
+    "location_requests": "location_requests",
+    "location_shared_locations": "location_shared_locations",
     "admin_audit_log": "admin_audit_log",
 }
 
@@ -2089,12 +2093,29 @@ class FakeClient:
             "notifications",
             "event_checkins",
             "event_feedback",
+            "location_requests",
+            "location_shared_locations",
         ) and not service:
-            rows = [
-                row
-                for row in rows
-                if str(row.get("user_id", "")).lower() == my_id
-            ]
+            if table == "location_requests":
+                rows = [
+                    row
+                    for row in rows
+                    if str(row.get("requester_id", "")).lower() == my_id
+                    or str(row.get("target_id", "")).lower() == my_id
+                ]
+            elif table == "location_shared_locations":
+                rows = [
+                    row
+                    for row in rows
+                    if str(row.get("requester_id", "")).lower() == my_id
+                    or str(row.get("target_id", "")).lower() == my_id
+                ]
+            else:
+                rows = [
+                    row
+                    for row in rows
+                    if str(row.get("user_id", "")).lower() == my_id
+                ]
         elif table == "event_checkin_codes" and not service:
             rows = [
                 row
@@ -2174,12 +2195,83 @@ class FakeClient:
         }
         if rpc_path in rpc_handlers:
             return rpc_handlers[rpc_path](payload)
+        if _table(path) == "rpc/approve_location_request":
+            payload = payload or {}
+            request_id = str(payload.get("p_request_id"))
+            lat = payload.get("p_lat")
+            lng = payload.get("p_lng")
+            my_id = self._current_user_id()
+            if not isinstance(lat, (int, float)) or not isinstance(lng, (int, float)):
+                raise ApiError("validation_error", "Invalid coordinates.", 422)
+            if not -90 <= lat <= 90 or not -180 <= lng <= 180:
+                raise ApiError("validation_error", "Invalid coordinates.", 422)
+            request_row = next(
+                (
+                    row
+                    for row in self.db.location_requests
+                    if str(row.get("id")) == request_id
+                    and str(row.get("target_id")).lower() == my_id
+                    and row.get("status") == "pending"
+                ),
+                None,
+            )
+            if request_row is None:
+                raise ApiError("not_found", "Pending location request not found.", 404)
+            request_row["status"] = "approved"
+            request_row["responded_at"] = self.db.next_timestamp()
+            location = {
+                "request_id": request_id,
+                "requester_id": request_row["requester_id"],
+                "target_id": request_row["target_id"],
+                "lat": float(lat),
+                "lng": float(lng),
+                "shared_at": self.db.next_timestamp(),
+            }
+            existing = next(
+                (
+                    row
+                    for row in self.db.location_shared_locations
+                    if str(row.get("request_id")) == request_id
+                ),
+                None,
+            )
+            if existing is None:
+                self.db.location_shared_locations.append(location)
+            else:
+                existing.update(location)
+            return [copy.deepcopy(location)]
         table = _table(path)
         payload = copy.deepcopy(payload or {})
         prefer = str(_header(headers, "Prefer") or "")
         representations = "return=representation" in prefer
         service = self._is_service()
         my_id = self._current_user_id()
+
+        if table == "location_requests":
+            my_id = self._current_user_id()
+            if str(payload.get("requester_id", "")).lower() != my_id:
+                raise ApiError("forbidden", "You can only create your own request.", 403)
+            if str(payload.get("requester_id", "")).lower() == str(payload.get("target_id", "")).lower():
+                raise ApiError("validation_error", "You cannot request your own location.", 422)
+            duplicate = any(
+                str(row.get("requester_id")).lower() == my_id
+                and str(row.get("target_id")).lower()
+                == str(payload.get("target_id", "")).lower()
+                and row.get("status") == "pending"
+                for row in self.db.location_requests
+            )
+            if duplicate:
+                raise ApiError("conflict", "A pending location request already exists.", 409)
+            row = {
+                "id": self.db.new_id(),
+                "requester_id": payload.get("requester_id"),
+                "target_id": payload.get("target_id"),
+                "status": "pending",
+                "created_at": self.db.next_timestamp(),
+                "responded_at": None,
+            }
+            self.db.location_requests.append(row)
+            return [copy.deepcopy(row)] if representations else None
 
         if table == "forum_topics":
             payloads = payload if isinstance(payload, list) else [payload]
@@ -2540,6 +2632,12 @@ class FakeClient:
                         continue
                     if set((payload or {}).keys()) - {"read_at"}:
                         continue
+                elif table == "location_requests":
+                    if (
+                        str(row.get("target_id", "")).lower() != my_id
+                        or row.get("status") != "pending"
+                    ):
+                        continue
                 elif table in (
                     "societies",
                     "society_members",
@@ -2584,6 +2682,11 @@ class FakeClient:
                     and old_status != "published"
                 ):
                     self._fire_new_event_notifications(row)
+            if table == "location_requests" and (payload or {}).get("status") in (
+                "approved",
+                "denied",
+            ):
+                row["responded_at"] = self.db.next_timestamp()
             updated.append(copy.deepcopy(row))
         prefer = str(_header(headers, "Prefer") or "")
         if "return=representation" in prefer:

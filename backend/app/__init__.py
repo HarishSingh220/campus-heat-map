@@ -7,6 +7,7 @@ from .blueprints.admin import bp as admin_bp
 from .blueprints.engagement import bp as engagement_bp
 from .blueprints.forum import bp as forum_bp
 from .blueprints.health import bp as health_bp
+from .blueprints.location import bp as location_bp
 from .blueprints.me import bp as me_bp
 from .blueprints.societies import bp as societies_bp
 from .config import load_config, resolve_web_origins
@@ -47,6 +48,7 @@ def create_app(test_config=None):
     register_error_handlers(app)
 
     app.register_blueprint(health_bp)
+    app.register_blueprint(location_bp)
     app.register_blueprint(me_bp)
     app.register_blueprint(forum_bp)
     app.register_blueprint(engagement_bp)
