@@ -20,6 +20,10 @@ import {
   getSquareAt,
   searchCampus
 } from './campus_grid.js';
+import {
+  TIP_CATEGORIES,
+  CAMPUS_TIPS
+} from './campus_tips.js';
 
 const LOW_STAND_IDS = new Set(['w984175158', 'w984175159', 'w984175160', 'w984175161']);
 
@@ -119,7 +123,9 @@ const ICONS = {
   sport: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 0 1 6.7 3.6l-3.2 1.2-2.5-2.6V4zm-6.7 3.6A8 8 0 0 1 11 4.1v2.1L8.5 8.8 5.3 7.6zM12 10l2.6 1.9-1 3h-3.2l-1-3L12 10zm-7.5 2.5l2.7-1.1 1 3-2 2.4a8 8 0 0 1-1.7-4.3zm15 0a8 8 0 0 1-1.7 4.3l-2-2.4 1-3 2.7 1.1zM8.5 19.2l1.8-2.3h3.4l1.8 2.3a8 8 0 0 1-7 0z"/></svg>',
   med: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>',
   flag: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 2v20h2v-8h10l-2-4 2-4H7V2H5z"/></svg>',
-  statue: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.6"/><path d="M9 9h6l1 6h-2v5h-4v-5H8l1-6zM6 21h12v1.5H6z"/></svg>'
+  statue: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2.6"/><path d="M9 9h6l1 6h-2v5h-4v-5H8l1-6zM6 21h12v1.5H6z"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22L12 2zm1 14h-2v-2h2v2zm0-4h-2V8h2v4z"/></svg>',
+  ghost: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a8 8 0 0 0-8 8v11l3-2 2.5 2 2.5-2 2.5 2 2.5-2 3 2V10a8 8 0 0 0-8-8zm-3 9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm6 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>'
 };
 
 const LANDMARK_PINS = [
@@ -130,6 +136,8 @@ const LANDMARK_PINS = [
   { id: 'flag', label: 'Flag Roundabout (Nescii Lawns 1 & 2)', x: -175, z: 126, y: 24, icon: 'flag', cls: 'pin-gold' },
   { id: 'mother-dairy', label: 'Mother Dairy', x: -202, z: -126, y: 9, icon: 'food', cls: 'pin-teal' },
   { id: 'flower-nursery', label: 'Flower Nursery (Next to Saraswati GH)', x: 82, z: 364, y: 8, icon: 'sport', cls: 'pin-green' },
+  { id: 'monkey-zone', label: 'Monkey Alert Zone (North Gate / Hostels)', x: -415, z: -278, y: 11, icon: 'warn', cls: 'pin-gold' },
+  { id: 'haunted-lane', label: 'Haunted Lane (Witch’s Lane · Go with Group)', x: 292, z: 332, y: 10, icon: 'ghost', cls: 'pin-dark' },
   { id: 'fountain', label: 'Central Fountain Quad', x: -23, z: 82, y: 8, icon: 'sport', cls: 'pin-teal' },
   { id: 'library', label: 'Central Library, SAC & Gym', x: 96, z: 48, y: 25, icon: 'book', cls: 'pin-teal' },
   { id: 'lib-gym', label: 'Gym (Below Library)', x: 102, z: 74, y: 8, icon: 'sport', cls: 'pin-green' },
@@ -290,6 +298,11 @@ function initMap() {
   const btn2D = document.getElementById('btn-2d');
   const btnGrid = document.getElementById('btn-grid');
   const btnLabels = document.getElementById('btn-labels');
+  const btnTips = document.getElementById('btn-tips');
+  const tipsDrawer = document.getElementById('tips-drawer');
+  const tipsCloseBtn = document.getElementById('tips-close');
+  const tipsFiltersEl = document.getElementById('tips-filters');
+  const tipsListEl = document.getElementById('tips-list');
   const errorBox = document.getElementById('error-box');
 
   let renderer;
@@ -1842,6 +1855,75 @@ function initMap() {
     btnLabels.setAttribute('aria-pressed', String(showLabels));
   });
 
+  // ---- Interactive "Did You Know?" Tips Column (starts collapsed) ----
+  let showTips = false;
+  let activeTipCategory = 'all';
+
+  function setTipsOpen(open) {
+    showTips = Boolean(open);
+    tipsDrawer.hidden = !showTips;
+    btnTips.classList.toggle('is-on', showTips);
+    btnTips.setAttribute('aria-pressed', String(showTips));
+  }
+
+  function renderTipsList() {
+    tipsListEl.textContent = '';
+    const list = activeTipCategory === 'all'
+      ? CAMPUS_TIPS
+      : CAMPUS_TIPS.filter((t) => t.category === activeTipCategory);
+    for (const tip of list) {
+      const sq = getSquareAt(tip.x, tip.z);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'tip-card';
+      const top = document.createElement('div');
+      top.className = 'tip-card-top';
+      const badge = document.createElement('span');
+      badge.className = `tip-badge cat-${tip.category}`;
+      badge.textContent = tip.badge;
+      const code = document.createElement('span');
+      code.className = 'tip-grid-code';
+      code.textContent = sq ? sq.code : 'NSUT';
+      top.append(badge, code);
+      const title = document.createElement('div');
+      title.className = 'tip-card-title';
+      title.textContent = tip.title;
+      const body = document.createElement('div');
+      body.className = 'tip-card-body';
+      body.textContent = tip.summary;
+      card.append(top, title, body);
+      card.addEventListener('click', () => {
+        selectLocation(tip.x, tip.z, tip.locationLabel);
+        flyTarget = { x: tip.x, z: tip.z, dist: tip.dist || 330 };
+        if (window.innerWidth <= 640) setTipsOpen(false);
+      });
+      tipsListEl.appendChild(card);
+    }
+  }
+
+  for (const cat of TIP_CATEGORIES) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `tip-chip${cat.id === activeTipCategory ? ' is-active' : ''}`;
+    chip.textContent = cat.label;
+    chip.setAttribute('role', 'tab');
+    chip.setAttribute('aria-selected', String(cat.id === activeTipCategory));
+    chip.addEventListener('click', () => {
+      activeTipCategory = cat.id;
+      for (const el of tipsFiltersEl.children) {
+        const isAct = el === chip;
+        el.classList.toggle('is-active', isAct);
+        el.setAttribute('aria-selected', String(isAct));
+      }
+      renderTipsList();
+    });
+    tipsFiltersEl.appendChild(chip);
+  }
+  renderTipsList();
+
+  btnTips.addEventListener('click', () => setTipsOpen(!showTips));
+  tipsCloseBtn.addEventListener('click', () => setTipsOpen(false));
+
   // Search box for jumping straight to any square code (e.g. K15) or block name (e.g. Block 5)
   function renderSearch(q) {
     const items = searchCampus(q, 8);
@@ -2062,6 +2144,7 @@ function initMap() {
     if (k === 'r') { flyTarget = { x: DEFAULT_STATE.tx, z: DEFAULT_STATE.tz, dist: DEFAULT_STATE.dist }; if (!is2D) { state.yaw = DEFAULT_STATE.yaw; state.pitch = DEFAULT_STATE.pitch; } else { state.yaw = 0; } return; }
     if (k === 'g') { btnGrid.click(); return; }
     if (k === '2') { set2DMode(!is2D); return; }
+    if (k === 't') { setTipsOpen(!showTips); return; }
     keys.add(k);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));

@@ -172,7 +172,9 @@ const OPEN_LANDMARKS = [
   { name: 'Main Staff Parking', x: -201, z: 197, r: 48 },
   { name: 'Library Parking', x: 130, z: 39, r: 42 },
   { name: 'Gym (Below Library)', x: 102, z: 74, r: 24 },
-  { name: 'Sports Complex Gym', x: 251, z: 323, r: 24 }
+  { name: 'Sports Complex Gym', x: 251, z: 323, r: 24 },
+  { name: 'Haunted Lane (Witch’s Lane)', x: 292, z: 332, r: 42 },
+  { name: 'Monkey Alert Zone (North Gate)', x: -415, z: -278, r: 40 }
 ];
 
 function cardinalSuffix(dx, dz) {

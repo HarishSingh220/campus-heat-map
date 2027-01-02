@@ -27,6 +27,7 @@
       <button id="btn-2d" type="button" class="nav-btn" aria-pressed="false" title="Switch between 3D and 2D top-down map">2D</button>
       <button id="btn-grid" type="button" class="nav-btn is-on" aria-pressed="true" title="Toggle 18m navigation grid">Grid</button>
       <button id="btn-labels" type="button" class="nav-btn is-on" aria-pressed="true" title="Toggle block names">Names</button>
+      <button id="btn-tips" type="button" class="nav-btn" aria-pressed="false" title="Did You Know? Campus tips & timings (T)">Tips</button>
     </div>
     <div id="search-results" hidden></div>
   </div>
@@ -42,6 +43,19 @@
     <line x1="6" y1="32" x2="14" y2="32" />
     <line x1="50" y1="32" x2="58" y2="32" />
   </svg>
+
+  <!-- Collapsible "Did You Know?" Campus Tips Column (starts collapsed) -->
+  <aside id="tips-drawer" aria-label="Did You Know? Campus Tips" hidden>
+    <div class="tips-header">
+      <div>
+        <div class="tips-kicker">NSUT INSIDER GUIDE</div>
+        <h2 class="tips-title">Did You Know?</h2>
+      </div>
+      <button id="tips-close" type="button" class="addr-close" aria-label="Close tips column">×</button>
+    </div>
+    <div id="tips-filters" class="tips-filters" role="tablist" aria-label="Filter campus tips"></div>
+    <div id="tips-list" class="tips-list"></div>
+  </aside>
 
   <!-- Selected Square / Block Address Pill -->
   <div id="address-bar" hidden>
