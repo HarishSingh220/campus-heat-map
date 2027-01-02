@@ -126,8 +126,10 @@ const LANDMARK_PINS = [
   { id: 'gate1', label: 'Main Gate (Gate 1)', x: -288, z: 257, y: 12, icon: 'gate', cls: 'pin-dark' },
   { id: 'gate2', label: 'North Gate (Gate 2)', x: -447, z: -263, y: 10, icon: 'gate', cls: 'pin-dark' },
   { id: 'netaji', label: 'Netaji Subhas Chandra Bose Statue', x: -310, z: 165, y: 14, icon: 'statue', cls: 'pin-gold' },
-  { id: 'admin', label: 'Admin Block (Open Entrance & Clock Tower)', x: -109, z: 106, y: 34, icon: 'admin', cls: 'pin-blue' },
-  { id: 'flag', label: 'Flag Roundabout (Nesci Lawns I & II)', x: -175, z: 126, y: 24, icon: 'flag', cls: 'pin-gold' },
+  { id: 'admin', label: 'Admin Block (SBI Bank & Clock Tower)', x: -109, z: 106, y: 34, icon: 'admin', cls: 'pin-blue' },
+  { id: 'flag', label: 'Flag Roundabout (Nescii Lawns 1 & 2)', x: -175, z: 126, y: 24, icon: 'flag', cls: 'pin-gold' },
+  { id: 'mother-dairy', label: 'Mother Dairy', x: -202, z: -126, y: 9, icon: 'food', cls: 'pin-teal' },
+  { id: 'flower-nursery', label: 'Flower Nursery (Next to Saraswati GH)', x: 82, z: 364, y: 8, icon: 'sport', cls: 'pin-green' },
   { id: 'fountain', label: 'Central Fountain Quad', x: -23, z: 82, y: 8, icon: 'sport', cls: 'pin-teal' },
   { id: 'library', label: 'Central Library, SAC & Gym', x: 96, z: 48, y: 25, icon: 'book', cls: 'pin-teal' },
   { id: 'lib-gym', label: 'Gym (Below Library)', x: 102, z: 74, y: 8, icon: 'sport', cls: 'pin-green' },
@@ -751,7 +753,9 @@ function initMap() {
     // Connecting boulevard from Flag/Admin north along Moksha Ground -> Student Center / APJ / Smart Block
     { w: 6.0, pts: [[-158, 104], [-172, 62], [-194, 4], [-182, -52], [-152, -74], [-110, -76]] },
     // Workshop / Clinic / F.Tech / Library north-south avenue
-    { w: 6.0, pts: [[28, -210], [45, -146], [56, -98], [58, -56], [62, 12]] }
+    { w: 6.0, pts: [[28, -210], [45, -146], [56, -98], [58, -56], [62, 12]] },
+    // Connected northern loop road (links NW U16 road around the west side straight into North Pond road!)
+    { w: 5.4, pts: [[-148, -310], [-164, -352], [-168, -408], [-148, -444], [-102, -456], [-48, -460]] }
   ];
 
   const streets = [
@@ -1229,6 +1233,52 @@ function initMap() {
     scene.add(pole, umb);
   });
 
+  // 7b. MOTHER DAIRY BOOTH (-202, -126) — right at the corner SE of Bhaskar (BH) along the road to Student Center!
+  const mdGroup = new THREE.Group();
+  mdGroup.position.set(-202, 0.3, -126);
+  mdGroup.rotation.y = 0.28;
+  const mdBody = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.2, 5.5), new THREE.MeshStandardMaterial({ color: '#eef6ff', roughness: 0.8 }));
+  mdBody.position.y = 2.1; mdBody.castShadow = true;
+  const mdBand = new THREE.Mesh(new THREE.BoxGeometry(7.7, 1.1, 5.7), new THREE.MeshStandardMaterial({ color: '#1d6fd6', roughness: 0.7 }));
+  mdBand.position.y = 3.5;
+  const mdRoof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 6.8), new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.75 }));
+  mdRoof.position.y = 4.45; mdRoof.castShadow = true;
+  const mdEdge = new THREE.LineSegments(new THREE.EdgesGeometry(mdBody.geometry, 20), edgeMat);
+  mdEdge.position.copy(mdBody.position);
+  mdGroup.add(mdBody, mdBand, mdRoof, mdEdge);
+  scene.add(mdGroup);
+
+  // 7c. FLOWER NURSERY (82, 364) — right beside Saraswati Hostel (GH) with greenhouses & colorful flowerbed rows!
+  const nurseryGroup = new THREE.Group();
+  nurseryGroup.position.set(82, 0.25, 364);
+  nurseryGroup.rotation.y = 0.24;
+  // Neat soil/lawn nursery pad
+  const nPad = new THREE.Mesh(new THREE.BoxGeometry(44, 0.3, 34), new THREE.MeshStandardMaterial({ color: '#68b672', roughness: 0.94 }));
+  nPad.receiveShadow = true;
+  nurseryGroup.add(nPad);
+  // 2 white-arched polyhouse / greenhouse sheds
+  for (const gx of [-11, 2]) {
+    const gh = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 4.2, 16, 12, 1, false, 0, Math.PI),
+      new THREE.MeshStandardMaterial({ color: '#e6f2fa', roughness: 0.55, transparent: true, opacity: 0.9 })
+    );
+    gh.rotation.z = Math.PI / 2;
+    gh.position.set(gx, 0.3, -6);
+    gh.castShadow = true;
+    nurseryGroup.add(gh);
+  }
+  // 6 vibrant raised flowerbed rows (marigold, rose, lavender, coral, daisy)
+  const bloomCols = ['#facc15', '#f43f5e', '#a855f7', '#fb923c', '#f472b6', '#fef08a'];
+  bloomCols.forEach((col, i) => {
+    const row = Math.floor(i / 2), colIdx = i % 2;
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.7, 3.2), new THREE.MeshStandardMaterial({ color: '#7c5c3e', roughness: 0.92 }));
+    bed.position.set(-10 + colIdx * 15, 0.45, 5 + row * 4.6);
+    const blooms = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.55, 2.5), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
+    blooms.position.set(-10 + colIdx * 15, 0.95, 5 + row * 4.6);
+    nurseryGroup.add(bed, blooms);
+  });
+  scene.add(nurseryGroup);
+
   // 8. CENTRAL LIBRARY (r5260165) — Protruding Horizontal Aluminum Louver Fins & Glass Skylight Pyramid
   const libB = ENRICHED_BUILDINGS.find((b) => b.id === 'r5260165');
   if (libB && libB.outer) {
@@ -1503,9 +1553,13 @@ function initMap() {
         if (pointToSegDistSq(tx, tz, r.pts[i][0], r.pts[i][1], r.pts[i + 1][0], r.pts[i + 1][1]) < minD2) return false;
       }
     }
-    // Clear of sports pitches, Moksha sandy ground, parking, water, fountain, flag, statue & academic plazas
+    // Clear of sports pitches, Moksha sandy ground, Nescii Lawns 1 & 2, Flower Nursery, Mother Dairy, parking, water, fountain, flag, statue & academic plazas
     if (tx > 180 && tx < 385 && tz > -12 && tz < 305) return false; // sports complex playing fields
     if (tx > -205 && tx < -105 && tz > -45 && tz < 40) return false; // Moksha Ground
+    if (tx > -288 && tx < -192 && tz > 56 && tz < 112) return false; // Nescii Lawn 1 open lawn
+    if (tx > -286 && tx < -192 && tz > 142 && tz < 190) return false; // Nescii Lawn 2 open lawn
+    if (tx > 56 && tx < 108 && tz > 342 && tz < 386) return false; // Flower Nursery beside Saraswati
+    if (Math.hypot(tx + 202, tz + 126) < 14) return false; // Mother Dairy booth
     for (const p of parkingPolys) if (pointInPoly(tx, tz, p)) return false;
     for (const p of waterPolys) if (pointInPoly(tx, tz, p)) return false;
     for (const p of pitchPolys) if (pointInPoly(tx, tz, p)) return false;
@@ -1554,7 +1608,6 @@ function initMap() {
     [65, 325, 62, 26],     // Guest House / Alaknanda buffer
     [165, -80, 68, 32],    // East academic-to-sports wooded belt
     [-10, -280, 72, 26],   // Staff Quarters & Kaveri park
-    [-230, 85, 55, 20],    // Nescii Lawn fringe
     [35, -390, 80, 26],    // North Pond & woodland
     [-365, 40, 45, 20]     // West boundary woods
   ];
@@ -1639,25 +1692,60 @@ function initMap() {
     scene.add(shadowDisc, trunkInst, crownInst);
   }
 
-  // Build floating block name tags (all 86 named blocks, major shown normally, minor revealed on zoom-in!)
+  // Build floating block & key area name tags (APJ Complex prioritized first so it is NEVER hidden!)
   let showGrid = true;
   let showLabels = true;
 
-  const blockLabelEls = ENRICHED_BUILDINGS.map((b) => {
-    const el = document.createElement('div');
-    el.className = b.info.major ? 'block-tag' : 'block-tag is-minor';
-    el.textContent = b.info.short;
-    labelsLayer.appendChild(el);
-    return {
-      el,
-      major: b.info.major,
-      x: b.cx,
-      y: (LOW_STAND_IDS.has(b.id) ? 4.4 : b.h) + 3.2,
-      z: b.cz,
-      wEst: b.info.short.length * 6.4 + 14,
-      vec: new THREE.Vector3()
-    };
+  const AREA_LABELS = [
+    { short: 'Nescii Lawn 1', x: -242, y: 3, z: 85, major: true, forceShow: true },
+    { short: 'Nescii Lawn 2', x: -242, y: 3, z: 166, major: true, forceShow: true },
+    { short: 'Mother Dairy', x: -202, y: 9, z: -126, major: true, forceShow: true, offsetY: 16 },
+    { short: 'Flower Nursery', x: 82, y: 8, z: 364, major: true, forceShow: true, offsetY: 16 }
+  ];
+
+  // Prioritize APJ Complex and Admin ahead of neighbors so their labels always win de-overlap
+  const orderedBuildings = [...ENRICHED_BUILDINGS].sort((a, b) => {
+    const prio = (id) => (id === 'w952148762' ? 0 : id === 'w352511730' ? 1 : 2);
+    return prio(a.id) - prio(b.id);
   });
+
+  const blockLabelEls = [
+    ...orderedBuildings.map((b) => {
+      const el = document.createElement('div');
+      el.className = b.info.major ? 'block-tag' : 'block-tag is-minor';
+      el.textContent = b.info.short;
+      labelsLayer.appendChild(el);
+      const isAPJ = b.id === 'w952148762';
+      return {
+        el,
+        major: b.info.major,
+        forceShow: isAPJ || b.id === 'w352511730',
+        offsetY: isAPJ ? 17 : (b.info.major ? 14 : 0),
+        x: b.cx,
+        y: isAPJ ? 22 : (LOW_STAND_IDS.has(b.id) ? 4.4 : b.h) + 3.2,
+        z: b.cz,
+        wEst: b.info.short.length * 6.4 + 14,
+        vec: new THREE.Vector3()
+      };
+    }),
+    ...AREA_LABELS.map((a) => {
+      const el = document.createElement('div');
+      el.className = 'block-tag';
+      el.textContent = a.short;
+      labelsLayer.appendChild(el);
+      return {
+        el,
+        major: a.major,
+        forceShow: Boolean(a.forceShow),
+        offsetY: a.offsetY || 0,
+        x: a.x,
+        y: a.y,
+        z: a.z,
+        wEst: a.short.length * 6.4 + 14,
+        vec: new THREE.Vector3()
+      };
+    })
+  ];
 
   // Pooled grid square code labels (48 reusable DOM nodes — 60fps even with ~1,900 18m squares!)
   const GRID_LABEL_POOL_SIZE = 48;
@@ -2044,17 +2132,19 @@ function initMap() {
         continue;
       }
       const px = (item.vec.x * 0.5 + 0.5) * w;
-      const py = (-item.vec.y * 0.5 + 0.5) * h + (item.major ? 14 : 0);
+      const py = (-item.vec.y * 0.5 + 0.5) * h + (item.offsetY || 0);
       const hw = item.wEst * 0.5;
       const hh = 11;
       // Stay cleanly inside viewport edges & avoid top-left search pill
       if (px - hw < 8 || px + hw > w - 8 || py - hh < 8 || py + hh > h - 8) { item.el.style.display = 'none'; continue; }
       if (px - hw < 385 && py - hh < 62) { item.el.style.display = 'none'; continue; }
       let overlaps = false;
-      for (let i = 0; i < placed.length; i++) {
-        const r = placed[i];
-        if (px + hw > r[0] && px - hw < r[2] && py + hh > r[1] && py - hh < r[3]) {
-          overlaps = true; break;
+      if (!item.forceShow) {
+        for (let i = 0; i < placed.length; i++) {
+          const r = placed[i];
+          if (px + hw > r[0] && px - hw < r[2] && py + hh > r[1] && py - hh < r[3]) {
+            overlaps = true; break;
+          }
         }
       }
       if (overlaps) {
